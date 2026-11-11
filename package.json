@@ -5,7 +5,21 @@
     "node": ">=20"
   },
   "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
     "prettier": "^3.5.3"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{js,mjs}": [
+      "prettier --write"
+    ],
+    "*.{json,md}": [
+      "prettier --write"
+    ]
   },
   "scripts": {
     "typecheck": "pnpm -r run typecheck",
@@ -16,6 +30,7 @@
     "test:api": "pnpm --filter api run test",
     "test:mobile": "pnpm --filter mobile run test",
     "test:shared": "pnpm --filter @trplanner/shared run test",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "prepare": "husky"
   }
 }

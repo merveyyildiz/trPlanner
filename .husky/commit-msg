@@ -1,0 +1,32 @@
+commit_msg=$(head -1 "$1")
+
+pattern="^(feat|fix|docs|refactor|style|test|chore|perf|ci|build|revert)(\(.+\))?(!)?: .{1,}"
+
+if ! echo "$commit_msg" | grep -qE "$pattern"; then
+  echo ""
+  echo "ERROR: Invalid commit message format."
+  echo ""
+  echo "  $commit_msg"
+  echo ""
+  echo "Commit message must match: <type>(<scope>): <description>"
+  echo ""
+  echo "Allowed types:"
+  echo "  feat      A new feature"
+  echo "  fix       A bug fix"
+  echo "  docs      Documentation only changes"
+  echo "  refactor  Code change that neither fixes a bug nor adds a feature"
+  echo "  style     Formatting, missing semi-colons, etc (no code change)"
+  echo "  test      Adding or updating tests"
+  echo "  chore     Maintenance tasks, dependency updates"
+  echo "  perf      Performance improvement"
+  echo "  ci        CI/CD changes"
+  echo "  build     Build system or external dependency changes"
+  echo "  revert    Reverts a previous commit"
+  echo ""
+  echo "Examples:"
+  echo "  feat(auth): add login screen"
+  echo "  fix: correct timezone offset calculation"
+  echo "  docs: update README with setup instructions"
+  echo ""
+  exit 1
+fi
