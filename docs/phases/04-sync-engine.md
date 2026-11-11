@@ -5,15 +5,18 @@
 **Skills:** offline-sync, testing-strategy.
 
 ## Goal
+
 Make sync trustworthy before more entities depend on it: conflicts, retries, failure states and
 edge cases handled and tested, so every later phase only has to register its entities.
 
 ## Decisions to make
+
 1. Conflict UX: where "Resolve" lives (banner → conflict sheet per record) and per-field presentation.
 2. Tombstone retention policy on the server.
 3. Outbox coalescing on/off (recommended on).
 
 ## In scope
+
 - Client 3-way merge with auto-rebase for non-overlapping changes; `conflicts` table; resolve UI
   (keep mine / keep theirs per field); delete-vs-edit prompts.
 - Retry with exponential backoff + jitter; permanent failure state; 401 → refresh → retry flow;
@@ -28,9 +31,11 @@ edge cases handled and tested, so every later phase only has to register its ent
   between response and local commit).
 
 ## Out of scope
+
 New domain entities; multi-user collaboration; server-side tombstone purge job (document only).
 
 ## Exit criteria
+
 - [ ] Every test in `offline-sync` → Required tests exists and passes.
 - [ ] Manual scenario: edit the same trip on two devices (or device + API) offline → both online →
       non-overlapping merged silently; overlapping shows resolve UI; no data lost.

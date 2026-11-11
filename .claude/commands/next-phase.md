@@ -1,6 +1,6 @@
 ---
 description: Inspect the repository and docs/STATUS.md, determine where the project really stands, and recommend the next phase to run. Read-only — changes nothing.
-argument-hint: "[optional question]"
+argument-hint: '[optional question]'
 ---
 
 # Where are we, and what's next?

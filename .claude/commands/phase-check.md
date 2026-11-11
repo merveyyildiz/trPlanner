@@ -1,6 +1,6 @@
 ---
 description: Verify whether a phase is complete by checking every exit criterion in its spec against the real code and running the checks. Usage /phase-check 3 (defaults to the current phase). Does not fix anything.
-argument-hint: "[phase number]"
+argument-hint: '[phase number]'
 ---
 
 # Phase completion check
@@ -19,6 +19,7 @@ complete in `docs/STATUS.md` — the user decides.
 4. Confirm the phase's decisions are recorded as Accepted ADRs.
 
 Output:
+
 ```
 ## Verdict          COMPLETE | INCOMPLETE | COMPLETE PENDING MANUAL CHECKS
 ## Exit criteria    | criterion | ✅ ❌ MANUAL | evidence |

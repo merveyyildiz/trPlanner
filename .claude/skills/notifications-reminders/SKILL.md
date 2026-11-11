@@ -6,6 +6,7 @@ description: Local notifications and reminders in trPlanner — reminder records
 # Notifications & reminders
 
 ## Principles
+
 - Reminders are **data** (synced `reminders` table, see `travel-domain`). Scheduled OS
   notifications are a **device-local projection** of that data. They are rebuilt, never edited
   in place.
@@ -14,6 +15,7 @@ description: Local notifications and reminders in trPlanner — reminder records
 - One function decides what should be scheduled; one function makes the OS match it.
 
 ## Computing fire times (pure, in `packages/shared/src/reminders/`)
+
 ```
 desired = reminders(enabled, not deleted)
   → resolve target event's local time + tz (item start, transport depart, stay check-in/out)
@@ -22,11 +24,13 @@ desired = reminders(enabled, not deleted)
   → drop if fireAt <= now                            // past events never fire
   → sort by fireAt, take the first N (N = 50, leaving headroom under iOS's 64 pending limit)
 ```
+
 - Each desired notification has a deterministic key:
   `hash(reminder_id, target version-relevant fields, fireAt)`.
 - Untimed items cannot have offset reminders (UI prevents it; computation skips them defensively).
 
 ## Reconciliation (in `apps/mobile/src/notifications/reconcile.ts`)
+
 - Local table `scheduled_notifications (key, os_identifier, reminder_id, fire_at)`.
 - `reconcile()`: compute desired set → cancel OS notifications whose key is not desired → schedule
   desired keys not yet scheduled → update the table. Idempotent: running it twice changes nothing.
@@ -39,6 +43,7 @@ desired = reminders(enabled, not deleted)
   at the right moment regardless of the device's zone changes in between.
 
 ## Content
+
 - Title: what + when in the event's zone ("Flight TK1035 departs at 10:15 (Istanbul time)").
 - Body: key practical info (terminal/gate, booking ref, address). No sensitive data beyond what the
   user entered; consider lock-screen visibility.
@@ -46,6 +51,7 @@ desired = reminders(enabled, not deleted)
   `getLastNotificationResponseAsync`).
 
 ## Platform specifics (verify against the SDK version in use)
+
 - **iOS:** max 64 pending local notifications per app → the N-limit + reconcile on foreground.
   Permission prompt once; ask in context with a pre-prompt.
 - **Android:** create notification channels (e.g. `reminders`, high importance) before scheduling.
@@ -55,12 +61,14 @@ desired = reminders(enabled, not deleted)
 - Expo Go has limitations for notifications — use the dev build.
 
 ## UX
+
 - Offsets: 1 day, 3 hours, 30 minutes, custom (absolute date/time in the event's zone or custom
   offset). Multiple reminders per event allowed (dedupe identical ones).
 - Permission denied → reminders still saved; show "Notifications are off — Open Settings".
 - Show scheduled reminders on the item detail with their computed local fire time.
 
 ## Tests (pure functions first)
+
 - Fire time across zones (device ≠ event zone), DST gap/overlap, past events dropped, N-limit
   ordering, deterministic keys stable across runs and changed when event time changes.
 - Reconcile with a fake notifications adapter: initial schedule, no-op rerun, event moved →

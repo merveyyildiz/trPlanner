@@ -1,0 +1,21 @@
+{
+  "name": "trplanner",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "pnpm -r run lint",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md}\"",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
+    "test": "pnpm -r run test",
+    "test:api": "pnpm --filter api run test",
+    "test:mobile": "pnpm --filter mobile run test",
+    "test:shared": "pnpm --filter @trplanner/shared run test",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
+  }
+}

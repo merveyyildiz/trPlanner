@@ -5,15 +5,18 @@
 **Skills:** travel-domain, offline-sync, database-conventions, datetime-timezones.
 
 ## Why this phase includes sync
+
 Offline-first cannot be retrofitted cheaply. From the first domain entity, writes go to SQLite +
 outbox and sync through push/pull. This phase builds the **happy path** of the sync engine;
 Phase 4 makes it robust.
 
 ## Goal
+
 Users create, edit and delete trips with destinations; days are generated; trips list shows upcoming
 and past; a first trip overview exists — all working offline and syncing when online.
 
 ## In scope
+
 - Postgres + SQLite tables: `trips`, `destinations`, `trip_days` (+ sync columns, constraints).
 - Server: module services for trips/destinations/days; `POST /v1/sync/push` and
   `GET /v1/sync/pull` supporting these entities (idempotency table, version check, per-user
@@ -30,10 +33,12 @@ and past; a first trip overview exists — all working offline and syncing when 
   mobile mutation → outbox; E2E journey 1.
 
 ## Out of scope
+
 Conflict resolution UI, retries/backoff policies beyond a simple retry (Phase 4), itinerary items,
 places, notes, reminders.
 
 ## Exit criteria
+
 - [ ] Create trip offline → visible immediately → goes online → present on server (verified via API).
 - [ ] Trip created on server (e.g. second device / API) appears on device after pull.
 - [ ] Push replay is idempotent (test). Stale version is detected as conflict (test; UI later).

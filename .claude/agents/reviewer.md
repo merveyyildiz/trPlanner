@@ -15,6 +15,7 @@ You may run read-only commands (typecheck, lint, tests, `git diff`, `git log`); 
 change files, install packages or touch databases outside tests.
 
 ## What to check, in priority order
+
 1. **Correctness:** logic errors, unhandled states, race conditions, wrong transaction boundaries.
 2. **Security & ownership:** every user-data query scoped by session `user_id`; no IDOR; input
    validated; secrets/tokens not logged or stored insecurely; auth flows per AGENTS.md §9.
@@ -32,11 +33,13 @@ change files, install packages or touch databases outside tests.
 10. **Tests:** do they test behaviour and the edge cases above? Any skipped/weakened tests?
 
 ## Rules
+
 - Only report findings you can point to (file:line) and explain with a concrete failure scenario.
   No style nitpicks that lint would catch.
 - Distinguish severity honestly: **BLOCKING** (must fix before done), **SHOULD-FIX**, **NIT**.
 
 ## Output format
+
 ```
 ## Verdict        APPROVE | CHANGES REQUESTED
 ## Findings

@@ -9,6 +9,7 @@ The goal is a distinctive, calm, highly usable travel tool — not a dashboard t
 look-alike "AI app". Polish is in the details: spacing rhythm, type hierarchy, states, motion.
 
 ## Design system (implemented in `apps/mobile/src/ui/`)
+
 - **Tokens** in `src/ui/theme/`: `color` (semantic: `bg`, `surface`, `surfaceRaised`, `text`,
   `textMuted`, `accent`, `accentText`, `danger`, `warning`, `success`, `border`, plus category
   colours for item kinds), `space` (4-based scale), `radius`, `type` (named text styles), `motion`
@@ -19,6 +20,7 @@ look-alike "AI app". Polish is in the details: spacing rhythm, type hierarchy, s
   `Chip`, `Divider`, `Screen` (safe area + header). Add others only when two features need them.
 
 ## Visual principles (apply the taste references here)
+
 - **Typography carries identity.** Max two families (one display with character, one highly legible
   text face), loaded with `expo-font`. Tight tracking on large sizes, comfortable line-height on
   body. Clear 4–5 step scale. Numbers in times use tabular figures if the font supports them.
@@ -32,6 +34,7 @@ look-alike "AI app". Polish is in the details: spacing rhythm, type hierarchy, s
   Avoid generic AI-sounding phrasing, exclamation marks and filler.
 
 ## Interaction & motion
+
 - Motion explains change (an item moving between days, a sheet expanding), it doesn't decorate.
   150–250 ms for most transitions; springs for drag/drop; no long entrance choreography.
 - Haptics: light on pickup/drop and toggles; success on completed sync of a conflict; never spam.
@@ -39,6 +42,7 @@ look-alike "AI app". Polish is in the details: spacing rhythm, type hierarchy, s
 - Reduce motion: replace movement with fades or instant changes.
 
 ## States checklist (every data screen)
+
 - **Loading:** skeletons shaped like the content for first load; never a full-screen spinner over
   data that already exists locally.
 - **Empty:** first-use empty (explain + primary action) vs filtered empty (how to clear filter).
@@ -48,6 +52,7 @@ look-alike "AI app". Polish is in the details: spacing rhythm, type hierarchy, s
 - **Permission denied:** explain impact + "Open Settings".
 
 ## Accessibility checklist (blocking for done)
+
 - Every touchable: `accessibilityRole`, `accessibilityLabel` (and `accessibilityHint` when the
   result isn't obvious), `accessibilityState` (selected/disabled/expanded).
 - Touch targets ≥ 44×44 pt (use `hitSlop` when the visual is smaller).
@@ -63,7 +68,8 @@ look-alike "AI app". Polish is in the details: spacing rhythm, type hierarchy, s
 - Test with VoiceOver (iOS) and TalkBack (Android) for each new screen flow.
 
 ## Using the external design skills (taste-skill, scroll-craft)
+
 Both are installed Claude Code plugins built for **web landing pages**. Their pipelines (HTML
 starters, browser gates, photo generation) do not apply to React Native screens. Use their
-*principles* only — see `docs/design/external-skills.md` for exactly which reference files to read
+_principles_ only — see `docs/design/external-skills.md` for exactly which reference files to read
 and when. Translate any guidance into RN tokens and components; never copy CSS.

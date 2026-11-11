@@ -1,6 +1,6 @@
 ---
 description: Architecture review of the codebase against AGENTS.md conventions and accepted ADRs — layering, module boundaries, offline-first data flow, shared contracts, dependency hygiene, and overengineering. Produces findings and optional ADR proposals; changes no code.
-argument-hint: "[optional area, e.g. sync | api | mobile data layer]"
+argument-hint: '[optional area, e.g. sync | api | mobile data layer]'
 ---
 
 # Architecture review
@@ -8,6 +8,7 @@ argument-hint: "[optional area, e.g. sync | api | mobile data layer]"
 Focus: $ARGUMENTS (default: whole codebase).
 
 Delegate to the `architect` agent with these checks:
+
 1. **Layering:** API routes → services → repositories; no DB access from routes; no HTTP in services.
    Mobile screens thin; data via feature hooks; UI reads SQLite, not the network, for trip data.
 2. **Module boundaries:** no cross-module table access; shared code only in `packages/shared`.

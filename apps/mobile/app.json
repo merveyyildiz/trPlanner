@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "trPlanner",
+    "slug": "trplanner",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "scheme": "trplanner",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.trplanner.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.trplanner.app"
+    },
+    "plugins": ["expo-router", "expo-sqlite"]
+  }
+}

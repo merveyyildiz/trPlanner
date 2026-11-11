@@ -1,6 +1,6 @@
 ---
 description: Explain a mobile, backend, database, sync, testing or notification concept in the context of this codebase, for an experienced frontend developer. Usage /learn outbox pattern. Read-only.
-argument-hint: "<topic>"
+argument-hint: '<topic>'
 ---
 
 # Learn: $ARGUMENTS
@@ -9,7 +9,7 @@ Explain the topic for an experienced TypeScript/frontend developer who is new to
 backend, databases and offline sync. Read-only: do not change files.
 
 1. Find where the topic appears in this repo (code, skills, ADRs). If it isn't implemented yet,
-   say so and explain how it *will* be used here, per the relevant skill/phase spec.
+   say so and explain how it _will_ be used here, per the relevant skill/phase spec.
 2. Structure:
    - **The idea in one paragraph**, using a web/frontend analogy where it is accurate (and say
      where the analogy breaks).

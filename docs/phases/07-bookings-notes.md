@@ -5,17 +5,20 @@
 **Skills:** travel-domain, datetime-timezones, mobile-ui-craft, offline-sync.
 
 ## Goal
+
 The practical travel details: flights/trains/buses with correct cross-timezone times, hotel stays
 spanning days, restaurant/cafe/meal entries with reservations, and notes at every level. Trip
 overview becomes complete.
 
 ## Decisions to make
+
 1. Transport form design per mode (which fields shown for flight vs train vs bus).
 2. Airport/station input: free text + optional code (no external airport DB unless ADR approves a
    bundled static dataset).
 3. Notes format: plain text vs light markdown.
 
 ## In scope
+
 - Tables: `transport` (1:1 with item), `stays` (+ `stay_event` items), `meal_details`, `notes`
   (polymorphic target), all in sync registry.
 - Transport: forms per mode, departure/arrival with separate timezones, duration across zones,
@@ -30,9 +33,11 @@ overview becomes complete.
   E2E journey 4.
 
 ## Out of scope
+
 Reminders (Phase 8), expenses (Phase 9), flight status APIs (never without an ADR).
 
 ## Exit criteria
+
 - [ ] IST→BUD flight and an overnight long-haul display correct local times, zones, duration, +1.
 - [ ] Westbound "arrives before it departs" case displays correctly.
 - [ ] Stay spanning 4 nights appears correctly on all relevant days, derived not duplicated.

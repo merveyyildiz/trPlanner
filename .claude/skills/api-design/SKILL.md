@@ -6,6 +6,7 @@ description: REST API conventions for the trPlanner Fastify backend — module s
 # API design (Fastify, modular monolith)
 
 ## Module layout
+
 ```
 apps/api/src/
   app.ts                 build Fastify instance (plugins, error handler) — no listen()
@@ -20,9 +21,11 @@ apps/api/src/
       repository.ts      Drizzle queries (userId first param)
       schema.ts          Drizzle tables for this module
 ```
+
 `app.ts` exporting a buildable app lets tests use `app.inject()` without a port.
 
 ## Contracts
+
 - All request/response schemas in `packages/shared/src/contracts/<module>.ts` as Zod; types via
   `z.infer`. Fastify uses them through `fastify-type-provider-zod`.
 - Response DTOs are explicit; never return DB rows directly (no leaking `user_id`, hashes, etc.).
@@ -30,6 +33,7 @@ apps/api/src/
   UTC with `Z`.
 
 ## URLs and methods
+
 - Prefix `/v1`. Plural nouns, nested at most one level for ownership clarity:
   `GET /v1/trips`, `GET /v1/trips/:tripId`, `GET /v1/trips/:tripId/days`.
 - Domain writes from the mobile app go through `POST /v1/sync/push` (see `offline-sync`). Read
@@ -43,15 +47,25 @@ apps/api/src/
   429 (rate limit), 500.
 
 ## Error format (one shape everywhere)
+
 ```json
-{ "error": { "code": "VALIDATION_FAILED", "message": "Human readable", "details": [{ "path": "endDate", "issue": "must be on or after startDate" }], "requestId": "..." } }
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "Human readable",
+    "details": [{ "path": "endDate", "issue": "must be on or after startDate" }],
+    "requestId": "..."
+  }
+}
 ```
+
 - `code` is a stable SCREAMING_SNAKE string the app can switch on. Define them in
   `packages/shared/src/contracts/errors.ts`.
 - A central Fastify error handler maps Zod errors, domain errors (`DomainError` class with code +
   status) and unknown errors (logged, returned as `INTERNAL` without details).
 
 ## Auth
+
 - Login → `{ accessToken (JWT, ~15 min), refreshToken (opaque random 256-bit), user }`.
 - Refresh tokens stored **hashed** (SHA-256) with `family_id`, `expires_at`, `revoked_at`.
   Rotation: each refresh revokes the old token and issues a new one; reuse of a revoked token
@@ -64,17 +78,21 @@ apps/api/src/
 - `request.user.id` is the **only** source of `userId` for queries.
 
 ## Pagination
+
 List endpoints that can grow: cursor-based (`?cursor=&limit=`) returning `{ items, nextCursor }`.
 
 ## Config & logging
+
 - All env vars validated in `config.ts`. `.env.example` lists every variable with a comment.
 - Logger redacts `authorization`, `cookie`, `password`, `token`, `refreshToken`.
 - Every response carries `x-request-id`.
 
 ## Third-party proxies (place search)
+
 - Provider behind an interface (`PlaceSearchProvider`) so it can be swapped.
 - Server-side key, per-user rate limit, short TTL cache, map provider results to our `PlaceSearchResult`
   contract. Respect provider terms (attribution, caching limits) — check them in the ADR.
 
 ## Testing (see `testing-strategy`)
+
 Each endpoint: happy path, validation error, 401 without token, 404 for another user's resource.

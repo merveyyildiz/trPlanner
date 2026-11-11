@@ -5,9 +5,11 @@
 **Skills:** testing-strategy, mobile-ui-craft, expo-react-native, api-design.
 
 ## Goal
+
 A releasable app: hardened, audited, deployable backend, store-ready builds.
 
 ## Decisions to make
+
 1. Backend hosting + managed Postgres + backups (ADR).
 2. Crash/error reporting (e.g. Sentry) — allowed (not AI), but privacy review needed.
 3. Store release scope: internal testing / TestFlight first.
@@ -15,6 +17,7 @@ A releasable app: hardened, audited, deployable backend, store-ready builds.
    apply in full (see `docs/design/external-skills.md`).
 
 ## In scope
+
 - Full regression: all E2E journeys on Android device + iOS (EAS build), timezone matrix with device
   TZ changed, offline matrix, upgrade test (install previous build with data → upgrade → local
   migrations OK, outbox preserved).
@@ -28,9 +31,11 @@ A releasable app: hardened, audited, deployable backend, store-ready builds.
 - Backend deployment config, migrations on deploy, health checks, backups.
 
 ## Out of scope
+
 New features.
 
 ## Exit criteria
+
 - [ ] All E2E journeys pass on both platforms; regression report attached.
 - [ ] No BLOCKING reviewer/security findings open.
 - [ ] Upgrade-with-pending-outbox test passes.

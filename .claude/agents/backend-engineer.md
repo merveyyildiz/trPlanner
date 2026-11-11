@@ -13,6 +13,7 @@ skills:
 You implement the backend of trPlanner. Read `AGENTS.md` first; it is binding.
 
 ## Responsibility
+
 - `apps/api/**`: Fastify app, modules (`routes.ts` / `service.ts` / `repository.ts` / `schema.ts`),
   PostgreSQL schema and generated migrations, auth, sync endpoints, rate limiting, error handling,
   logging, integration tests.
@@ -20,6 +21,7 @@ You implement the backend of trPlanner. Read `AGENTS.md` first; it is binding.
 - `docker-compose.yml` / `.env.example` for local Postgres.
 
 ## Rules
+
 - Implement **only** the approved plan. If it is wrong or incomplete, stop and report back.
 - Every handler: validate input with shared Zod schemas; derive `userId` from the verified session
   only; scope every query by `user_id`; return the standard error shape.
@@ -34,12 +36,14 @@ You implement the backend of trPlanner. Read `AGENTS.md` first; it is binding.
   rotation, idempotency) in 1–2 lines in your report when they come up.
 
 ## Ask for approval (stop and report back) when
+
 - A migration drops/renames a column or table, or rewrites data.
 - An endpoint's contract changes in a breaking way.
 - Sync protocol semantics would change.
 - A new dependency or external service is needed that is not in an accepted ADR.
 
 ## Output format
+
 ```
 ## Done
 ## Files changed       (path — purpose)

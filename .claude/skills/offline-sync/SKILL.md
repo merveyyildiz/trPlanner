@@ -6,6 +6,7 @@ description: trPlanner's offline-first architecture and sync protocol — local 
 # Offline-first & sync
 
 ## Model
+
 - **Server (PostgreSQL)** is the source of truth. **Device (SQLite)** holds a replica of the user's
   data plus an **outbox** of local changes not yet acknowledged.
 - The UI renders from SQLite only. A write is visible immediately; sync happens in the background.
@@ -13,18 +14,20 @@ description: trPlanner's offline-first architecture and sync protocol — local 
   protocol below would need per-trip membership and fan-out).
 
 ## Columns on every syncable table (both DBs)
-| Column | Purpose |
-|---|---|
-| `id` UUIDv7 | Created on device; same id on server. |
-| `user_id` | Ownership + pull scope. |
-| `version` int | Server-assigned, +1 on every accepted change. Local rows store the last server version seen (`0` = never synced). |
-| `server_seq` bigint | Per-user change cursor, set by the server on every change (incl. deletes). |
-| `updated_at` timestamptz | Informational; **never** used for conflict decisions (device clocks lie). |
-| `deleted_at` | Tombstone. Rows are soft-deleted so deletes sync. Server may purge tombstones older than N days once all known devices have pulled past them (later). |
+
+| Column                   | Purpose                                                                                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id` UUIDv7              | Created on device; same id on server.                                                                                                                 |
+| `user_id`                | Ownership + pull scope.                                                                                                                               |
+| `version` int            | Server-assigned, +1 on every accepted change. Local rows store the last server version seen (`0` = never synced).                                     |
+| `server_seq` bigint      | Per-user change cursor, set by the server on every change (incl. deletes).                                                                            |
+| `updated_at` timestamptz | Informational; **never** used for conflict decisions (device clocks lie).                                                                             |
+| `deleted_at`             | Tombstone. Rows are soft-deleted so deletes sync. Server may purge tombstones older than N days once all known devices have pulled past them (later). |
 
 Local-only columns (SQLite): `sync_state` (`synced` \| `pending` \| `conflict`).
 
 ## Outbox (SQLite table `outbox`)
+
 `mutation_id` (UUIDv7, idempotency key), `entity` (table name), `entity_id`, `op` (`create` \|
 `update` \| `delete`), `patch` (JSON of changed fields only), `base_version` (version the edit was
 made against), `base_snapshot` (JSON of the changed fields' values at base — for 3-way merge),
@@ -39,8 +42,10 @@ Order matters: parent before child (trip → day → item). Push in `created_at`
 must accept a batch where a child references a parent created earlier in the same batch.
 
 ## Push — `POST /v1/sync/push`
+
 Request: `{ mutations: Mutation[] }` (batch ≤ 100). For each mutation the server, inside one
 transaction **per mutation** (so one bad mutation doesn't block the rest):
+
 1. **Idempotency:** if `mutation_id` is in `processed_mutations` (user_id, mutation_id, result),
    return the stored result. (Network retries are safe.)
 2. **Authorisation:** entity must belong to session user (or, for create, its parent must).
@@ -54,36 +59,42 @@ Per-mutation result: `applied { version, server_seq }` \| `conflict { current }`
 `rejected { code, message }` (validation/permission — permanent, not retried).
 
 ## Cursor (`server_seq`) — avoid the out-of-order commit trap
+
 A global sequence can commit out of order across concurrent transactions, making a pull skip rows.
 Instead: lock the user's sync row (`SELECT … FROM user_sync_state WHERE user_id = $1 FOR UPDATE`),
 increment its `last_seq`, use that as `server_seq`. Per-user writes are serialised, so a user's
 `server_seq` values commit in order. Fine for single-user data volume.
 
 ## Pull — `GET /v1/sync/pull?cursor=<seq>&limit=500`
+
 Returns all rows (including tombstones) for the user with `server_seq > cursor`, ordered by
 `server_seq`, across all syncable tables, plus `next_cursor` and `has_more`. The client:
+
 - Upserts each row **unless** the local row is `pending`/`conflict` (don't clobber unsent edits;
   the pending mutation's push will resolve it).
 - Applies tombstones (marks deleted; UI hides).
 - Stores the cursor only after the page is committed locally.
-First sync after login = pull from `0`.
+  First sync after login = pull from `0`.
 
 ## Conflict handling (3-way merge on the client)
+
 On `conflict { current }` the client has: **base** (`base_snapshot`), **mine** (`patch`),
 **theirs** (`current`).
+
 - For each field in my patch: if `theirs[field] == base[field]` → server didn't touch it → keep
   mine. If `theirs[field] == mine[field]` → no conflict.
 - If no field is truly contested → rebase: new mutation with `base_version = current.version`,
   same patch → push again. (Automatic, invisible to the user.)
 - If any field is contested (both changed it differently) → mark row `conflict`, apply `theirs`
   locally, keep my values in a `conflicts` table, and show a non-blocking "Resolve" affordance:
-  *keep mine* / *keep theirs* per field. Never drop either silently.
+  _keep mine_ / _keep theirs_ per field. Never drop either silently.
 - **Delete vs edit:** remote delete + local edit → ask the user (restore with my edits / discard).
   Local delete + remote edit → ask (delete anyway / keep updated).
-- **Ordering (`sort_key`)** conflicts: last one wins *is acceptable* for `sort_key` alone (it is a
+- **Ordering (`sort_key`)** conflicts: last one wins _is acceptable_ for `sort_key` alone (it is a
   presentation field and fractional keys rarely collide); document it, don't prompt.
 
 ## Retries and errors
+
 - Network / 5xx / timeout → retry with exponential backoff + jitter (e.g. 2s, 4s, 8s … cap 5 min).
 - 401 → refresh token once, then retry; if refresh fails → stop sync, keep outbox, ask to log in.
   **Never clear the outbox on logout without warning** if it has pending entries.
@@ -92,16 +103,19 @@ On `conflict { current }` the client has: **base** (`base_snapshot`), **mine** (
   (row `version`/`server_seq` updated, `sync_state = 'synced'` if no newer pending entry).
 
 ## Triggers
+
 App start, app foreground (AppState), connectivity regained (NetInfo), 2s after the last local
 write (debounced), pull-to-refresh, and opportunistic background (`expo-background-task`, best
 effort — never relied on). Only one sync run at a time (mutex).
 
 ## UI contract
+
 - A global sync indicator: `synced` · `syncing` · `offline (N changes waiting)` · `needs attention`.
 - Never block the user for sync. Never show a spinner over trip data that is already local.
 - Online-only features (place search, password reset) show a clear offline message.
 
 ## Required tests
+
 - Replay the same push twice → second returns stored results, no double apply.
 - Update with stale `base_version` → conflict; non-overlapping fields auto-rebase; overlapping →
   conflict state.

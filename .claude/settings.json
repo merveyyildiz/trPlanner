@@ -1,22 +1,73 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "PowerShell(npm view expo-linking@latest version 2>$null)",
+      "PowerShell(npm view expo-constants@latest version 2>$null)",
+      "PowerShell(npm view expo-status-bar@latest version 2>$null)",
+      "PowerShell(npm view react-native@latest version 2>$null)",
+      "PowerShell(npm view react-native-screens@latest version 2>$null)",
+      "PowerShell(npm view react-native-safe-area-context@latest version 2>$null)",
+      "PowerShell(npm view expo@58.0.23 peerDependencies --json 2>$null)",
+      "PowerShell(npm view react-native@0.79.4 peerDependencies --json 2>$null)",
+      "PowerShell(pnpm approve-builds --global esbuild @parcel/watcher 2>&1)",
+      "PowerShell(pnpm approve-builds esbuild @parcel/watcher 2>&1)",
+      "PowerShell(pnpm approve expo-sqlite 2>&1)",
+      "PowerShell(pnpm --filter @trplanner/shared test 2>&1)",
+      "PowerShell(pnpm --filter @trplanner/shared typecheck 2>&1)",
+      "PowerShell(pnpm --filter @trplanner/shared lint 2>&1)",
+      "PowerShell(pnpm --filter api typecheck 2>&1)",
+      "PowerShell(pnpm --filter api lint 2>&1)",
+      "PowerShell(pnpm --filter mobile typecheck 2>&1)",
+      "PowerShell(pnpm --filter mobile lint 2>&1)",
+      "PowerShell(pnpm --filter mobile test 2>&1)",
+      "PowerShell(npm view jest-expo@58.0.0 peerDependencies --json 2>$null)",
+      "PowerShell(npm view jest-expo@latest version 2>$null)",
+      "PowerShell(npm view @react-native/jest-preset@latest version 2>$null)",
+      "PowerShell(npm view expo@58.0.23 dependencies --json 2>$null)",
+      "PowerShell(npx expo install --check 2>&1)",
+      "PowerShell(npm view expo@58.0.23 peerDependencies.react-native 2>$null)",
+      "PowerShell(npm view expo-router@58.0.30 peerDependencies --json 2>$null)",
+      "PowerShell(pnpm ls react-native --filter mobile --depth 0 2>$null)",
+      "PowerShell(npm view expo-modules-core@58.0.30 peerDependencies --json 2>$null)",
+      "PowerShell(npm view @react-native/jest-preset@0.87 version 2>$null)",
+      "PowerShell($env:NODE_OPTIONS='--experimental-require-module'; pnpm --filter mobile test 2>&1 | Select-Object -Last 25)",
+      "PowerShell($env:NODE_OPTIONS='--experimental-vm-modules'; pnpm --filter mobile test 2>&1 | Select-Object -Last 25)",
+      "PowerShell(node -e \"console.log\\(JSON.stringify\\(require\\('jest-expo/jest-preset'\\), null, 2\\)\\)\" 2>&1)",
+      "PowerShell(pnpm ls jest-expo --filter mobile --depth 0 2>$null)",
+      "PowerShell(pnpm ls @react-native/jest-preset --filter mobile --depth 0 2>$null)",
+      "PowerShell($env:NODE_OPTIONS=''; pnpm --filter mobile test 2>&1 | Select-Object -Last 25)",
+      "PowerShell(docker compose up -d 2>&1)",
+      "PowerShell(pnpm typecheck 2>&1)",
+      "PowerShell(pnpm lint 2>&1)",
+      "PowerShell(pnpm format:check 2>&1)",
+      "PowerShell(pnpm format 2>&1)",
+      "PowerShell(pnpm test 2>&1)",
+      "PowerShell(pnpm --filter api test 2>&1)",
+      "PowerShell(pnpm check 2>&1)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Read(./**/.env.local)"
+    ]
+  },
   "enabledPlugins": {
     "taste-skill@taste-skill": true,
     "nateherk-design@nateherk": true
   },
   "extraKnownMarketplaces": {
     "taste-skill": {
-      "source": { "source": "git", "url": "https://github.com/leonxlnx/taste-skill.git" }
+      "source": {
+        "source": "git",
+        "url": "https://github.com/leonxlnx/taste-skill.git"
+      }
     },
     "nateherk": {
-      "source": { "source": "git", "url": "https://github.com/nateherkai/scroll-craft.git" }
+      "source": {
+        "source": "git",
+        "url": "https://github.com/nateherkai/scroll-craft.git"
+      }
     }
-  },
-  "permissions": {
-    "deny": [
-      "Read(./.env)",
-      "Read(./**/.env)",
-      "Read(./**/.env.local)"
-    ]
   }
 }

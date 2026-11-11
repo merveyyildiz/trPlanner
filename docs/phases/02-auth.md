@@ -5,9 +5,11 @@
 **Skills:** api-design, database-conventions, expo-react-native.
 
 ## Goal
+
 Secure register, login, logout and password reset, with sessions that survive offline use.
 
 ## Decisions to make
+
 1. Confirm self-hosted auth vs Better Auth (ADR 0001 lists trade-offs).
 2. Email provider for password reset (and dev console transport).
 3. Password reset UX: deep link into the app vs code entry (deep links need scheme/universal
@@ -16,6 +18,7 @@ Secure register, login, logout and password reset, with sessions that survive of
    is no connectivity (recommended: yes, refresh when online).
 
 ## In scope
+
 - DB: `users`, `refresh_tokens`, `password_resets`, `user_sync_state` (created with the user).
 - Endpoints: register, login, refresh, logout, me, password-reset request/confirm. Rate limits.
 - Shared contracts + error codes.
@@ -26,9 +29,11 @@ Secure register, login, logout and password reset, with sessions that survive of
   and the API client refresh logic.
 
 ## Out of scope
+
 Social login, email verification (defer unless user wants it), account deletion (Phase 10), profile editing.
 
 ## Exit criteria
+
 - [ ] Register → login → app home → kill app → reopen offline → still in (cached session).
 - [ ] Refresh rotation works; reusing an old refresh token revokes the family (test).
 - [ ] Password reset end-to-end in dev (console mail); request endpoint doesn't reveal email existence.

@@ -23,7 +23,7 @@ access and correct times matter more than feature count.
 1. **No AI at runtime.** The shipped app and backend must not call OpenAI, Anthropic, Gemini or any
    LLM/AI service. No generated itineraries, recommendations, chatbots, summaries, "smart"
    suggestions or background AI requests. No runtime token consumption. Reviewers must reject any
-   dependency or code path that does this. (AI tools are for *development* only.)
+   dependency or code path that does this. (AI tools are for _development_ only.)
 2. **The user decides.** The app never decides what to visit or reorders a plan on its own. Sorting
    by time is presentation, not a decision; it never silently rewrites the user's stored order.
 3. **Offline-first.** Previously synced trips must open, display and accept supported edits with
@@ -48,6 +48,7 @@ Fixed by the user: React Native + Expo + TypeScript (mobile), TypeScript REST AP
 PostgreSQL (server source of truth), SQLite (on-device store), offline-first.
 
 General rules:
+
 - TypeScript `strict` everywhere. No `any`; use `unknown` + narrowing. No non-null `!` assertions
   without a comment explaining why it is safe.
 - Prefer the platform and the framework over libraries. Every new dependency must justify itself
@@ -75,6 +76,7 @@ docs/
 ## 5. Architecture conventions
 
 ### Backend (modular monolith)
+
 - One folder per module under `apps/api/src/modules/<module>/`: `routes.ts` (HTTP only),
   `service.ts` (business rules, transactions), `repository.ts` (queries), `schema.ts` (DB tables).
 - Routes never touch the database directly. Services never know about HTTP.
@@ -83,6 +85,7 @@ docs/
 - One error format for the whole API (see `api-design` skill).
 
 ### Mobile
+
 - Expo Router for navigation; screens in `app/` are thin. Feature code in `src/features/<feature>/`
   (components, hooks, local repositories). Shared UI in `src/ui/`. Design tokens in `src/ui/theme/`.
 - **The UI reads from SQLite**, never directly from the network, for all trip data. Network is
@@ -92,6 +95,7 @@ docs/
 - Global client state is minimal: ephemeral UI state only (e.g. selected item on map/timeline).
 
 ### Shared contracts
+
 - `packages/shared` is the only place API request/response shapes are defined. Both sides import it.
 - Pure, dependency-light code only (Zod, date library). No React, no Node-only APIs.
 
@@ -105,7 +109,7 @@ docs/
 - Every screen and data-dependent component handles **loading, empty, error and success** states
   explicitly.
 - No commented-out code, no `console.log` left behind (use the logger on the API).
-- Comments explain *why*, not *what*.
+- Comments explain _why_, not _what_.
 - Lint + format + typecheck must pass. Fix the cause of a lint error; do not disable rules inline
   without a justification comment.
 
@@ -131,7 +135,7 @@ docs/
 - Deletes are tombstones, so they sync.
 - Sync triggers: app foreground, connectivity regained, after local writes (debounced), manual
   pull-to-refresh. Retries use exponential backoff; permanent errors are surfaced, not looped.
-- Offline map tiles are **not** in scope for v1. Offline *data* is.
+- Offline map tiles are **not** in scope for v1. Offline _data_ is.
 
 ## 9. Security requirements
 
@@ -161,6 +165,7 @@ docs/
 ## 11. Definition of done (per task and per phase)
 
 A piece of work is done only when:
+
 1. It implements the approved scope — no more, no less. Out-of-scope ideas go to `docs/STATUS.md`
    under "Deferred".
 2. Typecheck, lint, format check and all tests pass (`/run-checks`).
@@ -175,14 +180,16 @@ A piece of work is done only when:
 ## 12. How agents and assistants must work
 
 ### Workflow (every phase, every non-trivial task)
+
 1. Inspect the repo. 2. Read this file and the relevant phase spec in `docs/phases/`.
-3. Understand current implementation and `docs/STATUS.md`. 4. Identify the current phase.
-5. Write a plan. **Stop and get the user's approval.** 6. Implement only the approved scope.
-7. Run checks. 8. Review (reviewer agent). 9. Report. 10. **Wait for approval before the next phase.**
+2. Understand current implementation and `docs/STATUS.md`. 4. Identify the current phase.
+3. Write a plan. **Stop and get the user's approval.** 6. Implement only the approved scope.
+4. Run checks. 8. Review (reviewer agent). 9. Report. 10. **Wait for approval before the next phase.**
 
 The `phase-workflow` skill holds the plan and report templates.
 
 ### Approval rules — always ask the user before:
+
 - Starting a phase, or anything outside the current phase's scope.
 - Any architecture decision not already covered by an accepted ADR (write an ADR draft with options).
 - Adding a dependency not named in an accepted ADR.
@@ -191,22 +198,25 @@ The `phase-workflow` skill holds the plan and report templates.
 - Changing this file, an accepted ADR, or a phase spec.
 
 ### Never
+
 - Never move to the next phase automatically.
 - Never implement multiple phases in one go.
 - Never add runtime AI features or AI SDK dependencies.
 - Never weaken a test to make it pass.
 
 ### Agents (`.claude/agents/`)
-| Agent | Owns | Writes code? |
-|---|---|---|
-| `architect` | Tech decisions, ADRs, schemas, contracts, phase plans | Docs only |
-| `product-ux` | Flows, screen specs, interaction & visual design, copy, a11y requirements | Docs only |
-| `mobile-engineer` | `apps/mobile`, client sync engine, mobile tests | Yes |
-| `backend-engineer` | `apps/api`, DB migrations, `packages/shared` contracts | Yes |
-| `qa-engineer` | Test plans, test code, running checks, acceptance verification | Tests only |
-| `reviewer` | Code, security and rule-compliance review | No (read-only) |
+
+| Agent              | Owns                                                                      | Writes code?   |
+| ------------------ | ------------------------------------------------------------------------- | -------------- |
+| `architect`        | Tech decisions, ADRs, schemas, contracts, phase plans                     | Docs only      |
+| `product-ux`       | Flows, screen specs, interaction & visual design, copy, a11y requirements | Docs only      |
+| `mobile-engineer`  | `apps/mobile`, client sync engine, mobile tests                           | Yes            |
+| `backend-engineer` | `apps/api`, DB migrations, `packages/shared` contracts                    | Yes            |
+| `qa-engineer`      | Test plans, test code, running checks, acceptance verification            | Tests only     |
+| `reviewer`         | Code, security and rule-compliance review                                 | No (read-only) |
 
 ### Skills (`.claude/skills/`)
+
 `phase-workflow`, `travel-domain`, `datetime-timezones`, `offline-sync`, `database-conventions`,
 `api-design`, `expo-react-native`, `mobile-ui-craft`, `maps`, `notifications-reminders`,
 `testing-strategy`. Load the relevant skill **before** working in its area.
@@ -217,6 +227,7 @@ External design skills (`taste-skill` → `design-taste-frontend`, and `scroll-c
 browser-gate pipelines against the React Native app.
 
 ### The user
+
 An experienced frontend developer (TypeScript, component architecture, performance) learning
 React Native, mobile architecture, backend, databases, offline sync, testing and notifications.
 Do not explain frontend basics. **Do** explain mobile- and backend-specific decisions briefly

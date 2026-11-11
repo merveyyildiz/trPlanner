@@ -6,6 +6,7 @@ argument-hint: "[path | 'phase' | 'diff'] (default: diff, falling back to curren
 # Review current implementation
 
 Target: $ARGUMENTS
+
 - `diff` or empty → uncommitted + staged changes (`git diff HEAD`); if not a git repo or no
   diff, the files touched by the current phase (from `docs/STATUS.md` / phase report).
 - `phase` → everything implemented for the current phase.

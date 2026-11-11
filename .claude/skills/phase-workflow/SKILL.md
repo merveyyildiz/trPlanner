@@ -18,7 +18,7 @@ trPlanner is built in phases defined in `docs/phases/NN-*.md`. Each phase spec h
 4. **Confirm the phase.** If the requested phase's prerequisites (listed in its spec) are not
    complete in `docs/STATUS.md`, stop and tell the user which ones are missing.
 5. **Plan.** Delegate to `architect` (and `product-ux` for phases with UI) to produce the plan.
-   Then present it to the user using the *Plan template* below and **stop for approval**.
+   Then present it to the user using the _Plan template_ below and **stop for approval**.
    Decisions needed → present them as options with a recommendation (AskUserQuestion).
    Record accepted decisions as ADRs (status Accepted).
 6. **Implement only the approved scope.** Delegate by layer: `backend-engineer` for
@@ -28,15 +28,16 @@ trPlanner is built in phases defined in `docs/phases/NN-*.md`. Each phase spec h
 7. **Check.** `qa-engineer` adds missing tests, runs all checks, and verifies exit criteria.
 8. **Review.** `reviewer` reviews the full phase diff. Fix BLOCKING findings (via the owning
    engineer), then re-run checks. Max two fix rounds; if still blocked, report to the user.
-9. **Report** using the *Report template*. Update `docs/STATUS.md`.
+9. **Report** using the _Report template_. Update `docs/STATUS.md`.
 10. **Stop.** Do not start the next phase. Suggest it and wait for the user.
 
 If the session is interrupted mid-phase, `docs/STATUS.md` "In progress" notes must make it possible
 to resume: update them at each step boundary.
 
 ## Scope discipline
-- Anything not in the phase's *In scope* list is out of scope, even if it seems small.
-- Discovered work → `docs/STATUS.md` → *Deferred* with one line of context.
+
+- Anything not in the phase's _In scope_ list is out of scope, even if it seems small.
+- Discovered work → `docs/STATUS.md` → _Deferred_ with one line of context.
 - If an exit criterion turns out to be impossible or wrong, report it; do not silently redefine it.
 
 ## Plan template (shown to the user)
@@ -49,7 +50,7 @@ to resume: update them at each step boundary.
 ## Steps                              (numbered; owner agent; main files/modules)
 ## Data model / contract changes      (tables, migrations, endpoints)
 ## Tests                              (what will prove it works)
-## Out of scope (explicitly)          
+## Out of scope (explicitly)
 ## Risks
 ## New dependencies                   (name — why — alternative considered) — or "none"
 ## Learning focus                     (1–3 concepts this phase teaches, optional)
@@ -75,8 +76,9 @@ Approve this plan? (approve / change …)
 ```
 
 ## Updating docs/STATUS.md
-- Set *Current phase* and its state: `planning` → `approved` → `implementing` → `verifying` →
+
+- Set _Current phase_ and its state: `planning` → `approved` → `implementing` → `verifying` →
   `complete` (only after the report is delivered; the user's approval of the report moves the
   pointer to the next phase).
-- Append to *Approvals log*: date, phase, what was approved (plan / decision / completion).
-- Keep *Deferred* and *Known issues* current. Remove items when resolved.
+- Append to _Approvals log_: date, phase, what was approved (plan / decision / completion).
+- Keep _Deferred_ and _Known issues_ current. Remove items when resolved.

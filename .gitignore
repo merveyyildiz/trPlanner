@@ -27,6 +27,9 @@ apps/mobile/ios/
 *.key
 *.mobileprovision
 
+# pnpm
+.pnpm-store/
+
 # OS / editor
 .DS_Store
 Thumbs.db

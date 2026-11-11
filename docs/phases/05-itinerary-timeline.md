@@ -5,10 +5,12 @@
 **Skills:** travel-domain, datetime-timezones, mobile-ui-craft, expo-react-native, offline-sync.
 
 ## Goal
+
 Each day has a timeline the user can fill, reorder by drag and drop, and move items between days —
 smooth on a mid-range Android phone, accessible, and offline.
 
 ## Decisions to make
+
 1. Drag-and-drop library (spike 2 options for scroll+drag behaviour on Android; or custom with
    Gesture Handler + Reanimated). Record ADR.
 2. Rules when a timed item is dragged to a position inconsistent with its time (recommended: offer
@@ -17,6 +19,7 @@ smooth on a mid-range Android phone, accessible, and offline.
 4. Move-to-day interaction (action sheet with day picker; drag across days is optional/stretch).
 
 ## In scope
+
 - Tables: `itinerary_items` (generic fields; kinds `activity` and `note` fully usable; `place`,
   `meal`, `transport`, `stay_event` kinds reserved for later phases), registered in sync.
 - Fractional `sort_key` helpers in shared (with tests).
@@ -29,10 +32,12 @@ smooth on a mid-range Android phone, accessible, and offline.
 - Tests: ordering, chronology helpers, move-day time preservation; component tests; E2E journey 2.
 
 ## Out of scope
+
 Maps and place search (Phase 6), meal/transport/stay specifics (Phase 7), reminders (Phase 8), notes
 as separate entities (Phase 7).
 
 ## Exit criteria
+
 - [ ] Reorder by drag works while the list scrolls (auto-scroll at edges) on Android and iOS; 60fps
       on a mid-range Android device during drag (profiled, noted in report).
 - [ ] Reorder updates only the moved item's `sort_key` (test) and syncs.

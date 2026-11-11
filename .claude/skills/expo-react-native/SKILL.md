@@ -9,6 +9,7 @@ Audience note: the user is an experienced web/TypeScript developer. Skip React b
 **mobile-specific** parts.
 
 ## Structure (apps/mobile)
+
 ```
 app/                       Expo Router routes (thin: compose feature components)
   (auth)/                  login, register, reset
@@ -23,6 +24,7 @@ src/
 ```
 
 ## Web → React Native mental model shifts
+
 - **No DOM/CSS cascade.** Styles are per component (`StyleSheet.create`); no inheritance except
   text inside `<Text>`. Layout is Flexbox with `flexDirection: 'column'` by default.
 - **Two threads that matter:** JS thread (your React code) and UI thread. Animations and gestures
@@ -36,12 +38,14 @@ src/
   immediately (SQLite), never only in memory. Use `AppState` for foreground events.
 
 ## Setup rules
+
 - Install packages with `npx expo install <pkg>` (picks SDK-compatible versions).
 - `app.config.ts` (typed) over `app.json`. Secrets via EAS env / `.env`, not committed.
 - TypeScript strict; path alias `@/` → `src/`.
 - Windows note: iOS builds need EAS Build (cloud) or a Mac; Android emulator via Android Studio.
 
 ## Data access
+
 - Drizzle `expo-sqlite` client, migrations bundled and applied in the root layout before rendering
   data screens (show a splash/loading state while migrating; show an error screen on failure).
 - Read with `useLiveQuery(db.select()...)` inside feature hooks (`useTripDays(tripId)`) — screens
@@ -51,6 +55,7 @@ src/
 - Tokens only in `expo-secure-store`.
 
 ## Performance
+
 - Lists that can grow → `FlashList` with stable `keyExtractor` and `estimatedItemSize` where needed.
   Avoid inline closures/objects in `renderItem` hot paths; memoise row components.
 - Animations: Reanimated shared values + `useAnimatedStyle`; no `setState` per frame.
@@ -61,6 +66,7 @@ src/
 - Startup: lazy-load heavy screens (map) and avoid synchronous work in the root layout.
 
 ## Gestures and scrolling (critical for the timeline)
+
 - Wrap the app in `GestureHandlerRootView`. Use Gesture Handler v2 API (`Gesture.Pan()` etc.).
 - Drag-to-reorder inside a scroll view: long-press to activate (so normal scroll still works),
   auto-scroll near edges, haptic on pickup/drop (`expo-haptics`), and a clear drop indicator.
@@ -69,15 +75,18 @@ src/
 - Respect reduce motion (`useReducedMotion` from Reanimated).
 
 ## Keyboard & forms
+
 - `KeyboardAvoidingView` behaviour differs per platform; consider `react-native-keyboard-controller`
   only if an ADR approves it. Forms: react-hook-form + Zod; inputs with `returnKeyType` and focus
   chaining; dismiss on scroll-drag.
 
 ## Permissions
+
 - Ask in context (just before the feature needs it), with a pre-prompt explaining why.
 - Handle `denied` and `blocked` (link to Settings via `Linking.openSettings()`).
 
 ## Pitfalls
+
 - `Date` in Hermes is fine for instants, but all event-time logic goes through
   `packages/shared/src/time` (see `datetime-timezones`).
 - `crypto.getRandomValues` for UUIDv7 → `expo-crypto` polyfill.

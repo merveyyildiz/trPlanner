@@ -9,11 +9,11 @@ The most common source of silent bugs in travel apps. Treat these rules as hard 
 
 ## Three kinds of time — never mix them
 
-| Kind | Example | Store as (Postgres / SQLite) | TS type |
-|---|---|---|---|
-| **Calendar date** | Trip day 2026-05-02 | `date` / `TEXT 'YYYY-MM-DD'` | `string` branded `IsoDate` |
-| **Wall-clock event time** | Breakfast 08:30 in Budapest | `start_local TEXT 'YYYY-MM-DDTHH:mm'` + `start_tz TEXT 'Europe/Budapest'` | `{ local: LocalDateTime; tz: IanaZone }` |
-| **Instant** | `created_at`, token expiry, sync timestamps | `timestamptz` / `TEXT ISO-8601 UTC 'Z'` | `string` branded `IsoInstant` |
+| Kind                      | Example                                     | Store as (Postgres / SQLite)                                              | TS type                                  |
+| ------------------------- | ------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------- |
+| **Calendar date**         | Trip day 2026-05-02                         | `date` / `TEXT 'YYYY-MM-DD'`                                              | `string` branded `IsoDate`               |
+| **Wall-clock event time** | Breakfast 08:30 in Budapest                 | `start_local TEXT 'YYYY-MM-DDTHH:mm'` + `start_tz TEXT 'Europe/Budapest'` | `{ local: LocalDateTime; tz: IanaZone }` |
+| **Instant**               | `created_at`, token expiry, sync timestamps | `timestamptz` / `TEXT ISO-8601 UTC 'Z'`                                   | `string` branded `IsoInstant`            |
 
 Why wall-clock + zone for events (not UTC)? Users think in local time ("dinner at 19:30 in Rome").
 If the user later changes the day's timezone, or tz rules change, the plan must still say 19:30.
@@ -23,6 +23,7 @@ The server may store a derived `starts_at_utc timestamptz` for querying, recompu
 time or tz changes — never edited directly.
 
 ## Hard rules
+
 1. Never use the device timezone as the trip's timezone. `new Date()` + `getHours()` style code on
    event times is a bug. The device zone is only for "what time is it for me right now".
 2. Every wall-clock value travels with its IANA zone (`Europe/Istanbul`), never an offset (`+03:00`)
@@ -38,6 +39,7 @@ time or tz changes — never edited directly.
 6. "Today", "upcoming", "past" are evaluated in the relevant trip/day timezone.
 
 ## DST and invalid times
+
 - **Gap** (spring forward, e.g. 02:30 doesn't exist): reject at input with a clear message, or
   resolve forward (02:30 → 03:30) — choose one in Phase 0 and apply everywhere. Recommended:
   resolve forward + show a small notice.
@@ -45,11 +47,13 @@ time or tz changes — never edited directly.
 - Durations across DST use instants, so a 01:00→03:00 span on fall-back night is 3h.
 
 ## Sorting a day
+
 Primary order is the user's `sort_key`. The "chronological view" sorts timed items by derived
 instant, ties by `sort_key`; untimed items stay in their `sort_key` position relative to their
 neighbours (see the timeline spec in Phase 5).
 
 ## Library notes
+
 - Hermes supports `Intl.DateTimeFormat` with `timeZone`; verify the target SDK's Hermes build in
   Phase 0 with a spike test (format a date in `Asia/Kathmandu` and `America/St_Johns`).
 - Use the library chosen in ADR 0001 (`date-fns` v4 + `@date-fns/tz`, or Luxon). Do not mix two.
@@ -57,6 +61,7 @@ neighbours (see the timeline spec in Phase 5).
   attempting a `DateTimeFormat` construction.
 
 ## Required test matrix (any change to time logic)
+
 - Device TZ `America/Los_Angeles`, trip TZ `Europe/Istanbul` (device ≠ trip).
 - Flight `Europe/Istanbul` 22:30 → `Europe/Budapest` 23:10 same date; and an overnight +1 arrival.
 - Westbound arrival "before" departure locally (`Europe/London` 10:00 → `America/New_York` 12:30).

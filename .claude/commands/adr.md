@@ -1,6 +1,6 @@
 ---
 description: Draft an Architecture Decision Record for a technical question (options, trade-offs, recommendation), ask you to decide, and record the decision. Usage /adr choose a drag-and-drop library for the timeline.
-argument-hint: "<decision to make>"
+argument-hint: '<decision to make>'
 ---
 
 # Architecture decision

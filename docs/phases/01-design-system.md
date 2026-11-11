@@ -5,10 +5,12 @@
 **Skills:** mobile-ui-craft, expo-react-native; external principles per `docs/design/external-skills.md`.
 
 ## Goal
+
 A distinctive visual identity, implemented as tokens and core components, plus the navigation shell
 the rest of the app will live in.
 
 ## Decisions to make
+
 1. Design direction: product-ux presents 2–3 distinct directions (type pairing, palette, shape
    language, motion character, one described sample screen each). User chooses.
 2. Icon set (e.g. a single consistent icon family; licence check).
@@ -16,6 +18,7 @@ the rest of the app will live in.
    tabs vs stack decision.
 
 ## In scope
+
 - `docs/design/direction.md` (chosen direction + rationale), `docs/design/tokens.md`.
 - Theme tokens (light + dark), font loading, `ThemeProvider`, `useTheme`.
 - Core components listed in `mobile-ui-craft` (Text, Button, IconButton, TextField, Card, ListRow,
@@ -26,9 +29,11 @@ the rest of the app will live in.
 - Component tests for interactive components (states + a11y roles/labels).
 
 ## Out of scope
+
 Real data, auth logic, forms beyond TextField behaviour, maps, timeline.
 
 ## Exit criteria
+
 - [ ] User approved the design direction (logged in STATUS approvals).
 - [ ] No raw colours/sizes in components outside `src/ui/theme`.
 - [ ] Gallery renders all components in light & dark, at 100% and 200% font scale without clipping.

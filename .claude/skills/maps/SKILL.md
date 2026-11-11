@@ -6,6 +6,7 @@ description: Map integration and map UX for trPlanner — react-native-maps setu
 # Maps
 
 ## Setup
+
 - Library per ADR 0001: `react-native-maps` (Apple Maps on iOS, Google Maps on Android; Google Maps
   on Android needs an API key restricted to the app's package + SHA-1, set via the config plugin in
   `app.config.ts`, value from env). Requires a dev build.
@@ -14,6 +15,7 @@ description: Map integration and map UX for trPlanner — react-native-maps setu
   Never block the day view because the map failed.
 
 ## Single source of truth
+
 - Markers are **derived** from the day's itinerary items (`useDayItems(dayId)`) that have a
   location (linked `place` coords or item `lat/lng`). There is no separate "markers" store.
 - Adding a place from the map = creating a Place + an ItineraryItem through the same mutation
@@ -22,6 +24,7 @@ description: Map integration and map UX for trPlanner — react-native-maps setu
 - Items without a location appear in the list with a "No location" hint, never silently missing.
 
 ## Selection model (two-way linking)
+
 - One piece of UI state: `selectedItemId` (Zustand store scoped to the day screen).
 - Tap marker → set `selectedItemId` → list/sheet scrolls to the item and highlights it.
 - Tap item in list → set `selectedItemId` → map animates (`animateToRegion`/`animateCamera`) to the
@@ -29,6 +32,7 @@ description: Map integration and map UX for trPlanner — react-native-maps setu
 - Deselect on map background tap. Keep selection across list/map toggles.
 
 ## Layout patterns
+
 - Day screen: map on top with a draggable bottom sheet containing the day's list (snap points:
   peek / half / full). Or a map/list toggle on small screens — decide in Phase 6 with `product-ux`.
 - Fit-to-markers on open (`fitToCoordinates` with edge padding accounting for the sheet height).
@@ -39,6 +43,7 @@ description: Map integration and map UX for trPlanner — react-native-maps setu
   false after first render on Android to avoid perf issues).
 
 ## Place search
+
 - Mobile calls `GET /v1/places/search?q=&lat=&lng=` (our backend proxy), debounced (300 ms), min 2
   chars, cancellable (AbortController), via TanStack Query (online-only feature).
 - Results show name, address, category. Selecting one creates a Place with provider ref and
@@ -48,15 +53,18 @@ description: Map integration and map UX for trPlanner — react-native-maps setu
 - Show provider attribution if the provider's terms require it.
 
 ## Location permission
+
 - Not required to plan. Request only when the user taps "Show my location" or "Search near me".
   Foreground "when in use" only. Handle denied/blocked with a Settings link.
 
 ## States
+
 Loading (map placeholder with the list already usable), empty day (no located items: centre on the
 day's destination or trip destination; empty message with "Search places"), error (map failed to
 load: list still works), permission denied, offline.
 
 ## Tests
+
 - Pure function tests: markers derived from items (ordering, items without coords excluded,
   numbering), region fitting helper.
 - Component tests: selecting an item sets selection; marker press handler sets selection.
