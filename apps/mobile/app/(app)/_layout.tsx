@@ -1,15 +1,22 @@
 import { Stack } from 'expo-router';
 
+import { DatabaseProvider } from '@/features/data/DatabaseProvider';
+import { SyncProvider } from '@/features/sync/SyncProvider';
 import { useStackScreenOptions } from '@/ui/navigation';
 
-// Auth guard goes here once sessions exist: redirect to /login when signed out.
+// The guard in the root layout keeps signed-out users out of this group, so the database and the
+// sync engine only ever exist for an authenticated session.
 export default function AppLayout() {
   const options = useStackScreenOptions();
   return (
-    <Stack screenOptions={options}>
-      <Stack.Screen name="trips" options={{ headerShown: false }} />
-      <Stack.Screen name="profile" options={{ title: 'Profile' }} />
-      <Stack.Screen name="dev/gallery" options={{ title: 'Component gallery' }} />
-    </Stack>
+    <DatabaseProvider>
+      <SyncProvider>
+        <Stack screenOptions={options}>
+          <Stack.Screen name="trips" options={{ headerShown: false }} />
+          <Stack.Screen name="profile" options={{ title: 'Profil' }} />
+          <Stack.Screen name="dev/gallery" options={{ title: 'Component gallery' }} />
+        </Stack>
+      </SyncProvider>
+    </DatabaseProvider>
   );
 }

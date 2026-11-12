@@ -13,3 +13,4 @@ export { Sheet, type SheetProps } from './components/Sheet';
 export { Skeleton, type SkeletonProps } from './components/Skeleton';
 export { Text, type TextProps } from './components/Text';
 export { TextField, type TextFieldProps } from './components/TextField';
+export { PressableScale } from './components/PressableScale';

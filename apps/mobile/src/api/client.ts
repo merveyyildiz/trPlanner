@@ -110,7 +110,8 @@ async function runRefresh(): Promise<RefreshOutcome> {
   if (response.status >= 500) {
     return 'network';
   }
-  // TODO(Phase 3): check outbox for pending entries before clearing; preserve them and warn on next login.
+  // Only tokens are cleared; the SQLite outbox survives and syncs after the same user signs in
+  // again (a different user triggers a wipe in ensureDatabaseOwner).
   await clearAll();
   sessionExpiredHandler?.();
   return 'rejected';

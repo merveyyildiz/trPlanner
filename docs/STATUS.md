@@ -5,7 +5,7 @@
 
 ## Current phase
 
-**Phase 2 — Authentication** · state: `complete`
+**Phase 3 — Trips, destinations & days** · state: `implementing`
 
 States: `not started` → `planning` → `approved` → `implementing` → `verifying` → `complete`
 
@@ -30,7 +30,7 @@ States: `not started` → `planning` → `approved` → `implementing` → `veri
 
 _Notes to resume an interrupted phase: current step, what's done, what's next._
 
-Phase 2 complete. Reviewer APPROVE WITH FINDINGS — 4 SHOULD-FIX fixed, 2 NIT deferred. All checks pass (50 API tests, 58 mobile tests).
+Phase 3 step 6 (implementing): Plan approved. ADRs 0006+0007 accepted. Starting with backend (step 3: PG tables + migration), then shared contracts (step 5), then mobile (steps 6-9).
 
 ## Approvals log
 
@@ -39,16 +39,19 @@ Phase 2 complete. Reviewer APPROVE WITH FINDINGS — 4 SHOULD-FIX fixed, 2 NIT d
 | 2026-11-11 | 0     | Plan approved. Decisions: ADR 0001 stack (Expo SDK 58, Fastify 5, Zod 4, Drizzle 0.45), date-fns v4 + @date-fns/tz, DST gap resolve-forward, schema v1, sync v1, better-sqlite3 test, pnpm workspaces |
 | 2026-11-11 | 1     | Plan approved. Decisions: Warm Earth design direction (Outfit+Inter, terracotta accent), Lucide Icons, bottom tabs + stack navigation                                                                 |
 | 2026-11-12 | 2     | Plan approved. Decisions: ADR 0005 — self-hosted auth, Argon2id, JWT+rotating refresh, 6-digit reset code, Resend (console in dev), cached offline sessions                                           |
+| 2026-11-12 | 3     | Decisions: ADR 0006 manual PRAGMA user_version, ADR 0007 fractional-indexing, custom TZ picker. Plan approved.                                                                                        |
 
 ## Decisions
 
-| ADR                                        | Title                     | Status   |
-| ------------------------------------------ | ------------------------- | -------- |
-| [0001](decisions/0001-proposed-stack.md)   | Technology stack          | Accepted |
-| [0002](decisions/0002-domain-schema-v1.md) | Domain schema v1          | Accepted |
-| [0003](decisions/0003-sync-protocol-v1.md) | Sync protocol v1          | Accepted |
-| [0004](decisions/0004-date-library-dst.md) | Date library + DST policy | Accepted |
-| [0005](decisions/0005-auth-strategy.md)    | Auth strategy             | Accepted |
+| ADR                                                 | Title                     | Status   |
+| --------------------------------------------------- | ------------------------- | -------- |
+| [0001](decisions/0001-proposed-stack.md)            | Technology stack          | Accepted |
+| [0002](decisions/0002-domain-schema-v1.md)          | Domain schema v1          | Accepted |
+| [0003](decisions/0003-sync-protocol-v1.md)          | Sync protocol v1          | Accepted |
+| [0004](decisions/0004-date-library-dst.md)          | Date library + DST policy | Accepted |
+| [0005](decisions/0005-auth-strategy.md)             | Auth strategy             | Accepted |
+| [0006](decisions/0006-sqlite-migration-strategy.md) | SQLite migration strategy | Accepted |
+| [0007](decisions/0007-fractional-index-library.md)  | Fractional index library  | Accepted |
 
 ## Deferred
 

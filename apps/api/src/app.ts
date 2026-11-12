@@ -6,6 +6,8 @@ import { uuidv7 } from './lib/uuid.js';
 import { createMailer, type Mailer } from './mailer/index.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { healthRoutes } from './modules/health/routes.js';
+import { syncRoutes } from './modules/sync/routes.js';
+import { tripRoutes } from './modules/trips/routes.js';
 import { authPlugin } from './plugins/auth.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 
@@ -51,6 +53,8 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   await app.register(healthRoutes, { prefix: '/v1' });
   await app.register(authRoutes, { prefix: '/v1/auth', mailer });
+  await app.register(tripRoutes, { prefix: '/v1/trips' });
+  await app.register(syncRoutes, { prefix: '/v1/sync' });
 
   return app;
 }
