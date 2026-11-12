@@ -5,7 +5,7 @@
 
 ## Current phase
 
-**Phase 0 — Foundations & architecture** · state: `complete`
+**Phase 1 — Design system & app shell** · state: `complete`
 
 States: `not started` → `planning` → `approved` → `implementing` → `verifying` → `complete`
 
@@ -15,7 +15,7 @@ States: `not started` → `planning` → `approved` → `implementing` → `veri
 | --- | ----------------------------------------------------- | -------------------------------------------------------- | --------------------- |
 | —   | Development infrastructure (agents, skills, commands) | —                                                        | complete (2026-11-10) |
 | 0   | Foundations & architecture                            | [00-foundations](phases/00-foundations.md)               | complete (2026-11-11) |
-| 1   | Design system & app shell                             | [01-design-system](phases/01-design-system.md)           | not started           |
+| 1   | Design system & app shell                             | [01-design-system](phases/01-design-system.md)           | complete (2026-11-11) |
 | 2   | Authentication                                        | [02-auth](phases/02-auth.md)                             | not started           |
 | 3   | Trips, destinations & days (local-first, basic sync)  | [03-trips](phases/03-trips.md)                           | not started           |
 | 4   | Sync robustness & conflicts                           | [04-sync-engine](phases/04-sync-engine.md)               | not started           |
@@ -30,13 +30,14 @@ States: `not started` → `planning` → `approved` → `implementing` → `veri
 
 _Notes to resume an interrupted phase: current step, what's done, what's next._
 
-Phase 0 complete. Reviewer SHOULD-FIX findings addressed (lazy DB init, expanded logger redact). All checks pass.
+Phase 1 complete. Reviewer APPROVE WITH FINDINGS — 3 SHOULD-FIX fixed, 2 NIT deferred. All checks pass (33 tests).
 
 ## Approvals log
 
 | Date       | Phase | Approved                                                                                                                                                                                              |
 | ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-11-11 | 0     | Plan approved. Decisions: ADR 0001 stack (Expo SDK 58, Fastify 5, Zod 4, Drizzle 0.45), date-fns v4 + @date-fns/tz, DST gap resolve-forward, schema v1, sync v1, better-sqlite3 test, pnpm workspaces |
+| 2026-11-11 | 1     | Plan approved. Decisions: Warm Earth design direction (Outfit+Inter, terracotta accent), Lucide Icons, bottom tabs + stack navigation                                                                 |
 
 ## Decisions
 
@@ -49,11 +50,13 @@ Phase 0 complete. Reviewer SHOULD-FIX findings addressed (lazy DB init, expanded
 
 ## Deferred
 
-- RNTL component tests: jest-expo + @react-native/jest-preset ESM uyumsuzluğu. Phase 1'de resolve edilecek (jest-expo güncellemesi veya workaround).
 - GitHub Actions CI: Phase 0 spec'te opsiyonel, henüz eklenmedi.
 - Drizzle expo-sqlite migration runner: schema hazır, Phase 3'te domain tabloları ile birlikte kurulacak.
+- Sheet, Skeleton, Screen component testleri: Reanimated native internals Jest altında çalışmıyor; device/Maestro test gerekli.
+- Android back button ile bottom sheet kapanması: device'da doğrulanmalı.
 
 ## Known issues
 
 - Docker Desktop çalışıyor olmalı. `docker compose up -d` → Postgres başlatır. Çalışmıyorsa API health endpoint 503 döner (degraded).
-- `@react-native/jest-preset` 0.87+ ESM setup dosyaları kullanıyor, Jest 30 + Node 24 ile bile tam uyumlu değil. Mobil testler şimdilik RNTL olmadan çalışıyor.
+- Jest mocks: Reanimated ve lucide-react-native hand-mocked (jest.setup.js). Animasyonlar test edilmiyor, sadece a11y ve state kontrolleri.
+- react-native-worklets eklendi (Reanimated 4 hard peer dependency) — ADR'de listelenmemiş ama zorunlu.

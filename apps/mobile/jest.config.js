@@ -1,14 +1,14 @@
 module.exports = {
-  testEnvironment: 'node',
-  transform: {
-    '^.+\\.[jt]sx?$': ['babel-jest', { configFile: './babel.config.js' }],
-  },
+  preset: 'jest-expo',
+  setupFiles: ['<rootDir>/jest.setup.js'],
+  // pnpm nests packages under node_modules/.pnpm/<name>@<ver>/node_modules/<name>, so the
+  // allow-list must tolerate that prefix or React Native's ESM sources are never transformed.
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-native/.*)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@trplanner/shared)',
+    'node_modules/(?!(?:\\.pnpm/[^/]+/node_modules/)?(?:(?:jest-)?react-native|react-native-.*|@react-native(?:-community)?|expo(?:nent)?|expo-.*|@expo(?:nent)?|@expo-google-fonts|react-navigation|@react-navigation|@gorhom|lucide-react-native|@trplanner))',
   ],
-  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
-    '(.+)\\.js$': '$1',
+    // packages/shared uses NodeNext-style `./x.js` specifiers that point at .ts sources.
+    '^(\\.{1,2}/.*)\\.js$': '$1',
   },
 };
