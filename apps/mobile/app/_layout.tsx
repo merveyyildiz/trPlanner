@@ -3,16 +3,27 @@ import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { ThemeProvider, useFonts, useTheme } from '@/ui';
 
 function ThemedRoot() {
   const theme = useTheme();
+  const auth = useAuth();
   return (
     <>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.color.bg } }}
-      />
+      >
+        <Stack.Screen name="index" />
+        {/* Guards make login/logout swap the stack without manual navigation calls. */}
+        <Stack.Protected guard={auth.status === 'authenticated'}>
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={auth.status === 'unauthenticated'}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+      </Stack>
     </>
   );
 }
@@ -46,7 +57,9 @@ export default function RootLayout() {
       <View style={styles.fill}>
         <NativeProviders>
           <ThemeProvider>
-            <ThemedRoot />
+            <AuthProvider>
+              <ThemedRoot />
+            </AuthProvider>
           </ThemeProvider>
         </NativeProviders>
       </View>

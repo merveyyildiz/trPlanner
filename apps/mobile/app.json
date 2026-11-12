@@ -17,6 +17,10 @@
       },
       "package": "com.trplanner.app"
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
     "plugins": ["expo-router", "expo-sqlite"]
   }
 }

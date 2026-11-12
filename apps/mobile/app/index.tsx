@@ -1,6 +1,12 @@
 import { Redirect } from 'expo-router';
 
-// Auth is not implemented yet (later phase); everyone lands in the app stack.
+import { useAuth } from '@/features/auth/AuthProvider';
+
 export default function Index() {
-  return <Redirect href="/trips" />;
+  const auth = useAuth();
+
+  if (auth.status === 'loading') {
+    return null;
+  }
+  return <Redirect href={auth.status === 'authenticated' ? '/trips' : '/login'} />;
 }
