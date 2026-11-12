@@ -33,7 +33,6 @@ function NativePressableScale({
   restOpacity = 1,
   ...rest
 }: PressableScaleProps) {
-   
   const Animated = require('react-native-reanimated');
   const { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } = Animated;
   const AnimatedPressable = Animated.default.createAnimatedComponent(Pressable);

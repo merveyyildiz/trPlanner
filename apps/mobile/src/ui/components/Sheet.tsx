@@ -59,9 +59,8 @@ const webStyles = StyleSheet.create({
 
 // Native: full @gorhom/bottom-sheet experience.
 function NativeSheet({ visible, onDismiss, title, children }: SheetProps) {
-   
   const BottomSheet = require('@gorhom/bottom-sheet');
-   
+
   const Reanimated = require('react-native-reanimated');
 
   const theme = useTheme();

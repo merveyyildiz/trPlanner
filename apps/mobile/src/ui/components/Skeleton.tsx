@@ -98,7 +98,6 @@ function WebSkeleton(props: SkeletonProps) {
 
 // Native: Reanimated for UI-thread animation + reduced motion support.
 function NativeSkeleton(props: SkeletonProps) {
-   
   const Reanimated = require('react-native-reanimated');
   const {
     useAnimatedStyle,
