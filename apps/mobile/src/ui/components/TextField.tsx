@@ -15,6 +15,8 @@ export type TextFieldProps = Omit<
   leftIcon?: ReactElement;
 };
 
+const noOutline = { outlineStyle: 'none' } as Record<string, string>;
+
 export function TextField({
   label,
   error,
@@ -39,9 +41,11 @@ export function TextField({
 
   return (
     <View style={{ gap: theme.space.xs }}>
-      <Text variant="labelLarge" tone={hasError ? 'danger' : 'textMuted'}>
-        {label}
-      </Text>
+      {label.length > 0 ? (
+        <Text variant="labelLarge" tone={hasError ? 'danger' : 'textMuted'}>
+          {label}
+        </Text>
+      ) : null}
       <View
         style={[
           styles.inputRow,
@@ -80,6 +84,7 @@ export function TextField({
               paddingRight: isSecure ? 44 : theme.space.md,
               color: theme.color.text,
             },
+            noOutline,
           ]}
         />
         {isSecure ? (

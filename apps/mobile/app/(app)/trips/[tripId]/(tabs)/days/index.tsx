@@ -1,50 +1,25 @@
-import { useCallback, useMemo } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { View } from 'react-native';
+import { useGlobalSearchParams, useRouter } from 'expo-router';
 import { CalendarOff } from 'lucide-react-native';
 
-import { formatDate, formatWeekday } from '@/features/trips/format';
-import type { TripDay } from '@/features/trips/trip-types';
 import { useTripDetail } from '@/features/trips/use-trips';
-import { Divider, EmptyState, ErrorState, ListRow, Screen, Skeleton, useTheme } from '@/ui';
-
-type DayRowModel = { day: TripDay; title: string; subtitle: string };
-
-function keyOf(item: DayRowModel): string {
-  return item.day.id;
-}
+import { EmptyState, ErrorState, Screen, Skeleton, useTheme } from '@/ui';
 
 export default function DayListScreen() {
-  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const { tripId } = useGlobalSearchParams<{ tripId: string }>();
   const router = useRouter();
   const theme = useTheme();
-  const { trip, destinations, days, loading, error, refresh } = useTripDetail(tripId);
+  const { trip, days, loading, error, refresh } = useTripDetail(tripId);
+  const redirected = useRef(false);
 
-  const rows = useMemo<DayRowModel[]>(() => {
-    const destinationNames = new Map(destinations.map((d) => [d.id, d.name]));
-    return days.map((day, index) => {
-      const destination =
-        day.destination_id !== null ? destinationNames.get(day.destination_id) : undefined;
-      const date = `${formatDate(day.date)}, ${formatWeekday(day.date)}`;
-      return {
-        day,
-        title: day.title !== null ? `Gün ${index + 1} · ${day.title}` : `Gün ${index + 1}`,
-        subtitle: destination !== undefined ? `${date} · ${destination}` : date,
-      };
-    });
-  }, [days, destinations]);
-
-  const openDay = useCallback(
-    (dayId: string) => router.push(`/trips/${tripId}/days/${dayId}`),
-    [router, tripId],
-  );
-
-  const renderItem = useCallback(
-    ({ item }: { item: DayRowModel }) => (
-      <ListRow title={item.title} subtitle={item.subtitle} onPress={() => openDay(item.day.id)} />
-    ),
-    [openDay],
-  );
+  useEffect(() => {
+    const firstDay = days[0];
+    if (!loading && firstDay !== undefined && !redirected.current) {
+      redirected.current = true;
+      router.replace(`/trips/${tripId}/days/${firstDay.id}`);
+    }
+  }, [loading, days, tripId, router]);
 
   if (loading) {
     return (
@@ -65,40 +40,37 @@ export default function DayListScreen() {
     );
   }
 
+  if (days.length > 0) {
+    return (
+      <Screen title="Günler" edges={['top', 'left', 'right']}>
+        <View style={{ gap: theme.space.md }}>
+          <Skeleton shape="rect" height={56} />
+          <Skeleton shape="rect" height={56} />
+          <Skeleton shape="rect" height={56} />
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen title="Günler" edges={['top', 'left', 'right']}>
-      <FlatList
-        data={rows}
-        keyExtractor={keyOf}
-        renderItem={renderItem}
-        ItemSeparatorComponent={Divider}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <EmptyState
-            icon={CalendarOff}
-            title="Henüz gün yok"
-            description={
-              trip !== null && (trip.start_date === null || trip.end_date === null)
-                ? 'Seyahate başlangıç ve bitiş tarihi ekleyince günler burada görünür.'
-                : 'Bu seyahatin günleri henüz eşitlenmedi.'
-            }
-            action={
-              trip !== null
-                ? {
-                    label: 'Tarihleri düzenle',
-                    onPress: () => router.push(`/trips/create?tripId=${trip.id}`),
-                  }
-                : undefined
-            }
-          />
+      <EmptyState
+        icon={CalendarOff}
+        title="Henüz gün yok"
+        description={
+          trip !== null && (trip.start_date === null || trip.end_date === null)
+            ? 'Seyahate başlangıç ve bitiş tarihi ekleyince günler burada görünür.'
+            : 'Bu seyahatin günleri henüz eşitlenmedi.'
+        }
+        action={
+          trip !== null
+            ? {
+                label: 'Tarihleri düzenle',
+                onPress: () => router.push(`/trips/create?tripId=${trip.id}`),
+              }
+            : undefined
         }
       />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: {
-    flexGrow: 1,
-  },
-});

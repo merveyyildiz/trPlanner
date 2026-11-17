@@ -30,6 +30,9 @@ apps/mobile/ios/
 # pnpm
 .pnpm-store/
 
+# Playwright MCP screenshots & snapshots
+.playwright-mcp/
+
 # OS / editor
 .DS_Store
 Thumbs.db

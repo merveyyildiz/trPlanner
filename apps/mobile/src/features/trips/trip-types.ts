@@ -45,6 +45,29 @@ export const TripDayRowSchema = z.object({
 });
 export type TripDay = z.infer<typeof TripDayRowSchema>;
 
+export const ItemKindEnum = z.enum(['meal', 'transport', 'stay', 'place', 'activity', 'note']);
+export type ItemKind = z.infer<typeof ItemKindEnum>;
+
+export const ItemRowSchema = z.object({
+  ...SyncColumns,
+  trip_id: z.string(),
+  day_id: z.string(),
+  kind: ItemKindEnum,
+  title: z.string(),
+  description: z.string().nullable(),
+  start_time: z.string().nullable(),
+  end_time: z.string().nullable(),
+  duration_minutes: z.number().int().nullable(),
+  cost_amount: z.number().int().nullable(),
+  cost_currency: z.string().nullable(),
+  location_name: z.string().nullable(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+  tags: z.string().nullable(),
+  sort_key: z.string(),
+});
+export type Item = z.infer<typeof ItemRowSchema>;
+
 export type OutboxOp = 'create' | 'update' | 'delete';
 
 export interface OutboxEntry {

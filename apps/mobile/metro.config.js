@@ -19,6 +19,7 @@ config.resolver.nodeModulesPaths = [
 // but ships raw .ts source. Metro needs to resolve .js → .ts for these.
 config.resolver.unstable_enablePackageExports = true;
 config.resolver.sourceExts = [...(config.resolver.sourceExts || []), 'mjs'];
+config.resolver.assetExts = [...(config.resolver.assetExts || []), 'wasm'];
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   // Rewrite .js imports inside packages/shared to .ts
   if (
@@ -29,6 +30,18 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return context.resolveRequest(context, tsName, platform);
   }
   return context.resolveRequest(context, moduleName, platform);
+};
+
+// expo-sqlite on web requires SharedArrayBuffer, which needs these headers.
+config.server = {
+  ...config.server,
+  enhanceMiddleware: (middleware) => {
+    return (req, res, next) => {
+      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+      res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+      middleware(req, res, next);
+    };
+  },
 };
 
 module.exports = config;

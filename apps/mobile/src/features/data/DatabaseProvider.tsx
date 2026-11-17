@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -6,6 +6,21 @@ import { ensureDatabaseOwner } from '@/features/trips/sync-meta-repository';
 import { ErrorState, Skeleton } from '@/ui';
 
 import { initializeDatabase } from './schema';
+
+class DatabaseErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return <ErrorState title="Veritabanı başlatılamadı" message={this.state.error.message} />;
+    }
+    return this.props.children;
+  }
+}
 
 export function useDb(): SQLiteDatabase {
   return useSQLiteContext();
@@ -57,8 +72,10 @@ function OwnerGate({ children }: { children: ReactNode }) {
 
 export function DatabaseProvider({ children }: { children: ReactNode }) {
   return (
-    <SQLiteProvider databaseName="trplanner.db" onInit={initializeDatabase}>
-      <OwnerGate>{children}</OwnerGate>
-    </SQLiteProvider>
+    <DatabaseErrorBoundary>
+      <SQLiteProvider databaseName="trplanner.db" onInit={initializeDatabase}>
+        <OwnerGate>{children}</OwnerGate>
+      </SQLiteProvider>
+    </DatabaseErrorBoundary>
   );
 }

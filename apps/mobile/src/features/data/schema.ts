@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 // Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const SCHEMA_V1 = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -82,6 +82,39 @@ const SCHEMA_V1 = `
   CREATE INDEX IF NOT EXISTS idx_outbox_entity ON outbox(entity, entity_id);
 `;
 
+const SCHEMA_V2 = `
+  CREATE TABLE IF NOT EXISTS items (
+    id TEXT PRIMARY KEY NOT NULL,
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    day_id TEXT NOT NULL REFERENCES trip_days(id),
+    kind TEXT NOT NULL CHECK(kind IN ('meal', 'transport', 'stay', 'place', 'activity', 'note')),
+    title TEXT NOT NULL,
+    description TEXT,
+    start_time TEXT,
+    end_time TEXT,
+    duration_minutes INTEGER,
+    cost_amount INTEGER,
+    cost_currency TEXT,
+    location_name TEXT,
+    lat REAL,
+    lng REAL,
+    tags TEXT,
+    sort_key TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    CHECK(length(title) >= 1 AND length(title) <= 500),
+    CHECK(lat IS NULL OR (lat >= -90 AND lat <= 90)),
+    CHECK(lng IS NULL OR (lng >= -180 AND lng <= 180)),
+    CHECK(cost_amount IS NULL OR cost_amount >= 0)
+  );
+  CREATE INDEX IF NOT EXISTS idx_items_day_id ON items(day_id);
+  CREATE INDEX IF NOT EXISTS idx_items_trip_id ON items(trip_id);
+  CREATE INDEX IF NOT EXISTS idx_items_server_seq ON items(server_seq);
+`;
+
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   // Connection settings must be applied outside the migration transaction.
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -102,6 +135,9 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   await db.withTransactionAsync(async () => {
     if (version < 1) {
       await db.execAsync(SCHEMA_V1);
+    }
+    if (version < 2) {
+      await db.execAsync(SCHEMA_V2);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

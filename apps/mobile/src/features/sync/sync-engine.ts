@@ -90,6 +90,8 @@ export function selectPushBatch(entries: readonly OutboxEntry[], limit: number):
   const seen = new Set<string>();
   const batch: OutboxEntry[] = [];
   for (const entry of entries) {
+    // Skip entries whose entity is not yet supported by the sync protocol.
+    if (!SyncEntity.safeParse(entry.entity).success) continue;
     const key = entityKey(entry);
     if (blocked.has(key) || seen.has(key)) {
       continue;

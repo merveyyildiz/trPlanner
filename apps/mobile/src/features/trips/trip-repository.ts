@@ -9,6 +9,7 @@ import {
   TripDayRowSchema,
   TripRowSchema,
   type Destination,
+  type Item,
   type Trip,
   type TripDay,
 } from './trip-types';
@@ -41,6 +42,24 @@ const TRIP_DAY_COLUMNS = [
   'destination_id',
   ...SYNC_COLUMNS,
 ] as const;
+const ITEM_COLUMNS = [
+  'trip_id',
+  'day_id',
+  'kind',
+  'title',
+  'description',
+  'start_time',
+  'end_time',
+  'duration_minutes',
+  'cost_amount',
+  'cost_currency',
+  'location_name',
+  'lat',
+  'lng',
+  'tags',
+  'sort_key',
+  ...SYNC_COLUMNS,
+] as const;
 
 type SqlValue = string | number | null;
 
@@ -57,6 +76,7 @@ function upsertSql(table: string, columns: readonly string[]): string {
 const UPSERT_TRIP = upsertSql('trips', TRIP_COLUMNS);
 const UPSERT_DESTINATION = upsertSql('destinations', DESTINATION_COLUMNS);
 const UPSERT_TRIP_DAY = upsertSql('trip_days', TRIP_DAY_COLUMNS);
+const UPSERT_ITEM = upsertSql('items', ITEM_COLUMNS);
 
 function valuesOf(row: Record<string, SqlValue>, columns: readonly string[]): SqlValue[] {
   return ['id', ...columns].map((column) => row[column] ?? null);
@@ -114,6 +134,24 @@ export async function getDestinationCounts(db: SQLiteDatabase): Promise<Record<s
   return Object.fromEntries(rows.map((row) => [row.trip_id, row.count]));
 }
 
+export function getItemsByDayId(db: SQLiteDatabase, dayId: string): Promise<Item[]> {
+  return db.getAllAsync<Item>(
+    'SELECT * FROM items WHERE day_id = ? AND deleted_at IS NULL ORDER BY sort_key ASC',
+    dayId,
+  );
+}
+
+export function getItemById(db: SQLiteDatabase, id: string): Promise<Item | null> {
+  return db.getFirstAsync<Item>('SELECT * FROM items WHERE id = ? AND deleted_at IS NULL', id);
+}
+
+export function getItemsByTripId(db: SQLiteDatabase, tripId: string): Promise<Item[]> {
+  return db.getAllAsync<Item>(
+    'SELECT * FROM items WHERE trip_id = ? AND deleted_at IS NULL ORDER BY sort_key ASC',
+    tripId,
+  );
+}
+
 export async function getMaxServerSeq(db: SQLiteDatabase): Promise<number> {
   const row = await db.getFirstAsync<{ max_seq: number | null }>(
     `SELECT MAX(seq) AS max_seq FROM (
@@ -137,6 +175,19 @@ export async function upsertDestination(db: SQLiteDatabase, dest: Destination): 
 
 export async function upsertTripDay(db: SQLiteDatabase, day: TripDay): Promise<void> {
   await db.runAsync(UPSERT_TRIP_DAY, valuesOf(day, TRIP_DAY_COLUMNS));
+}
+
+export async function upsertItem(db: SQLiteDatabase, item: Item): Promise<void> {
+  await db.runAsync(UPSERT_ITEM, valuesOf(item, ITEM_COLUMNS));
+}
+
+export async function softDeleteItem(db: SQLiteDatabase, id: string, now: string): Promise<void> {
+  await db.runAsync(
+    'UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
+    now,
+    now,
+    id,
+  );
 }
 
 export async function softDeleteTrip(db: SQLiteDatabase, id: string, now: string): Promise<void> {

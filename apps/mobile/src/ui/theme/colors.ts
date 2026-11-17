@@ -32,14 +32,14 @@ const kindColors = {
 } as const;
 
 export const lightColors: SemanticColors = {
-  bg: '#FFF8F7',
-  surface: '#FFF0EE',
+  bg: '#f9f9f9',
+  surface: '#eeeeee',
   surfaceRaised: '#FFFFFF',
-  text: '#251817',
-  textMuted: '#59413E',
+  text: '#1a1c1c',
+  textMuted: '#59413e',
   accent: '#AE3026',
   accentText: '#FFFFFF',
-  border: '#E0BFBA',
+  border: '#e2e2e2',
   danger: '#BA1A1A',
   warning: '#C48B2A',
   success: '#006B57',

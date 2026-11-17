@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { CalendarDays, LayoutDashboard, MapPin, type LucideIcon } from 'lucide-react-native';
 
@@ -30,8 +31,16 @@ export default function TripTabsLayout() {
         tabBarStyle: {
           backgroundColor: theme.color.bg,
           borderTopColor: theme.color.border,
+          ...(Platform.OS === 'web' ? { height: 64 } : {}),
         },
-        tabBarLabelStyle: theme.type.labelMedium,
+        tabBarItemStyle: Platform.OS === 'web' ? { paddingTop: 8, paddingBottom: 10, gap: 2 } : {},
+        tabBarIconStyle: Platform.OS === 'web' ? { minHeight: TAB_ICON_SIZE } : {},
+        tabBarLabelStyle: {
+          fontFamily: theme.type.labelMedium.fontFamily,
+          fontSize: theme.type.labelMedium.fontSize,
+          letterSpacing: theme.type.labelMedium.letterSpacing,
+          ...(Platform.OS === 'web' ? { lineHeight: 16, minHeight: 16 } : {}),
+        },
         sceneStyle: { backgroundColor: theme.color.bg },
       }}
     >

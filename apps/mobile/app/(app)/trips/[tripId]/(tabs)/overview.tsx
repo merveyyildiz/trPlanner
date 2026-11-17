@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useGlobalSearchParams, useRouter } from 'expo-router';
 import { MapPin, SearchX } from 'lucide-react-native';
 
 import { useDb } from '@/features/data/DatabaseProvider';
@@ -31,7 +31,7 @@ import {
 } from '@/ui';
 
 export default function OverviewScreen() {
-  const { tripId } = useLocalSearchParams<{ tripId: string }>();
+  const { tripId } = useGlobalSearchParams<{ tripId: string }>();
   const router = useRouter();
   const theme = useTheme();
   const db = useDb();

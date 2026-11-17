@@ -1,7 +1,16 @@
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { SearchX } from 'lucide-react-native';
+import {
+  Calendar,
+  CalendarCheck,
+  Clock,
+  Compass,
+  MapPin,
+  Pencil,
+  Rocket,
+  SearchX,
+} from 'lucide-react-native';
 
 import { useDb } from '@/features/data/DatabaseProvider';
 import {
@@ -12,26 +21,217 @@ import {
 } from '@/features/trips/trip-form';
 import { createTrip, updateTrip, ValidationError } from '@/features/trips/trip-operations';
 import { useTripDetail } from '@/features/trips/use-trips';
-import {
-  Banner,
-  Button,
-  Chip,
-  EmptyState,
-  ErrorState,
-  Screen,
-  Skeleton,
-  Text,
-  TextField,
-  useTheme,
-} from '@/ui';
+import { Banner, Chip, EmptyState, ErrorState, PressableScale, Screen, Skeleton, Text } from '@/ui';
+
+// ── Stitch design tokens (from Tailwind config) ──
+const S = {
+  coral: '#ff6b5b',
+  primary: '#ae3026',
+  teal: '#006b5f',
+  tealContainer: '#00ae9c',
+  onSurface: '#1a1c1c',
+  onSurfaceVariant: '#59413e',
+  outline: '#8c716d',
+  outlineVariant: '#e0bfba',
+  surfaceLowest: '#ffffff',
+  surfaceHighest: '#e2e2e2',
+  error: '#ba1a1a',
+  radiusXl: 12,
+  radiusFull: 9999,
+  shadow: {
+    shadowColor: '#1E2A4A',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.06,
+    shadowRadius: 24,
+    elevation: 3,
+  },
+  coralShadow: {
+    shadowColor: '#ff6b5b',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 18,
+    elevation: 6,
+  },
+} as const;
+
+// RN Web passes unknown props/styles to the DOM, so we can set web-only attributes this way.
+const noOutline = { outlineStyle: 'none' } as Record<string, string>;
+
+/**
+ * Web-only: a real `<input type="date">` so the browser shows its native date picker.
+ * RN Web intercepts React.createElement and strips standard DOM event handlers, so we
+ * use an uncontrolled input (defaultValue) with DOM event listeners and ref-based sync.
+ */
+function WebDateInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  // Keep DOM value in sync when React state changes (e.g. prefill from existing trip).
+  useEffect(() => {
+    if (ref.current && ref.current.value !== value) {
+      ref.current.value = value;
+    }
+  }, [value]);
+
+  // Native DOM listener — the only reliable way to capture date picker changes in RN Web.
+  useEffect(() => {
+    const el = ref.current;
+    if (el == null) return;
+    const handle = () => onChangeRef.current(el.value);
+    el.addEventListener('change', handle);
+    el.addEventListener('input', handle);
+    return () => {
+      el.removeEventListener('change', handle);
+      el.removeEventListener('input', handle);
+    };
+  }, []);
+
+  return React.createElement('input', {
+    ref,
+    type: 'date',
+    defaultValue: value,
+    style: {
+      flex: 1,
+      border: 'none',
+      outline: 'none',
+      background: 'transparent',
+      fontSize: 14,
+      fontWeight: 600,
+      color: S.onSurface,
+      fontFamily: 'System, -apple-system, sans-serif',
+      padding: 0,
+      cursor: 'pointer',
+    },
+  } as Record<string, unknown>);
+}
+
+/** Date card — native date picker on web, plain TextInput on mobile. */
+function DateCard({
+  label,
+  value,
+  onChange,
+  error,
+  icon,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+  icon: React.ReactNode;
+}) {
+  const hasError = error !== undefined && error.length > 0;
+
+  return (
+    <View
+      style={[
+        styles.dateCard,
+        S.shadow,
+        {
+          borderColor: hasError ? S.error : S.surfaceHighest,
+          backgroundColor: S.surfaceLowest,
+        },
+      ]}
+    >
+      <Text style={styles.dateLabel}>{label}</Text>
+      <View style={styles.dateCardRow}>
+        {Platform.OS === 'web' ? (
+          <WebDateInput value={value} onChange={onChange} />
+        ) : (
+          <>
+            <TextInput
+              value={value}
+              onChangeText={onChange}
+              placeholder="YYYY-AA-GG"
+              placeholderTextColor={S.outline}
+              style={[styles.dateValue, { color: S.onSurface, flex: 1 }, noOutline]}
+            />
+            {icon}
+          </>
+        )}
+      </View>
+      {hasError ? (
+        <Text variant="bodySmall" style={{ color: S.error }}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
 
 function deviceTimezone(): string {
-  // Only a starting suggestion for the field; the trip's zone is whatever the user confirms.
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
     return 'Europe/Istanbul';
   }
+}
+
+function computeDayCount(start: string, end: string): number | null {
+  if (start.length === 0 || end.length === 0) return null;
+  const s = new Date(start);
+  const e = new Date(end);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
+  const diff = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
+  return diff >= 0 ? diff + 1 : null;
+}
+
+/** Stitch-style input: rounded-xl box, right-side icon, card shadow. */
+function StitchInput({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  error,
+  rightIcon,
+  ...rest
+}: {
+  label: string;
+  value: string;
+  onChangeText: (t: string) => void;
+  placeholder: string;
+  error?: string;
+  rightIcon: React.ReactNode;
+  keyboardType?: 'default' | 'numbers-and-punctuation';
+  autoCapitalize?: 'none' | 'sentences';
+  autoCorrect?: boolean;
+  returnKeyType?: 'next' | 'done';
+  maxLength?: number;
+}) {
+  const hasError = error !== undefined && error.length > 0;
+  const borderColor = hasError ? S.error : S.surfaceHighest;
+
+  return (
+    <View style={{ gap: 8 }}>
+      {label.length > 0 ? (
+        <Text variant="labelMedium" style={{ color: S.onSurface, fontWeight: '600' }}>
+          {label}
+        </Text>
+      ) : null}
+      <View
+        style={[
+          styles.inputBox,
+          S.shadow,
+          { borderColor, borderRadius: S.radiusXl, backgroundColor: S.surfaceLowest },
+        ]}
+      >
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={S.outline}
+          style={[styles.inputText, { color: S.onSurface }, noOutline]}
+          {...rest}
+        />
+        <View style={styles.inputIcon}>{rightIcon}</View>
+      </View>
+      {hasError ? (
+        <Text variant="bodySmall" style={{ color: S.error }}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
 const EMPTY_FORM: TripFormValues = { name: '', startDate: '', endDate: '', timezone: '' };
@@ -40,7 +240,6 @@ export default function CreateTripScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const editingId = typeof tripId === 'string' ? tripId : null;
   const router = useRouter();
-  const theme = useTheme();
   const db = useDb();
   const detail = useTripDetail(editingId ?? '');
 
@@ -65,6 +264,11 @@ export default function CreateTripScreen() {
       setPrefilled(true);
     }
   }, [editingId, trip, prefilled]);
+
+  const dayCount = useMemo(
+    () => computeDayCount(values.startDate, values.endDate),
+    [values.startDate, values.endDate],
+  );
 
   const set = (key: keyof TripFormValues) => (text: string) => {
     setValues((previous) => ({ ...previous, [key]: text }));
@@ -96,13 +300,17 @@ export default function CreateTripScreen() {
 
   const title = editingId !== null ? 'Seyahati düzenle' : 'Yeni seyahat';
 
+  // ── Loading / Error / Not-found ──
   if (editingId !== null && detail.loading) {
     return (
       <Screen edges={['left', 'right', 'bottom']}>
         <Stack.Screen options={{ title }} />
-        <Skeleton shape="rect" height={56} />
-        <Skeleton shape="rect" height={56} />
-        <Skeleton shape="rect" height={56} />
+        <View style={{ gap: 16, padding: 20 }}>
+          <Skeleton shape="rect" height={80} />
+          <Skeleton shape="rect" height={56} />
+          <Skeleton shape="rect" height={56} />
+          <Skeleton shape="rect" height={56} />
+        </View>
       </Screen>
     );
   }
@@ -128,79 +336,224 @@ export default function CreateTripScreen() {
     );
   }
 
+  // ── Main form ──
   return (
     <Screen scroll edges={['left', 'right', 'bottom']}>
       <Stack.Screen options={{ title }} />
-      {saveError !== null ? <Banner variant="error" message={saveError} /> : null}
-      <TextField
-        label="Seyahat adı"
-        value={values.name}
-        onChangeText={set('name')}
-        error={errors.name}
-        placeholder="Örn. Budapeşte hafta sonu"
-        autoCapitalize="sentences"
-        returnKeyType="next"
-        maxLength={200}
-      />
-      <TextField
-        label="Başlangıç tarihi (isteğe bağlı)"
-        value={values.startDate}
-        onChangeText={set('startDate')}
-        error={errors.startDate}
-        placeholder="YYYY-AA-GG"
-        keyboardType="numbers-and-punctuation"
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="next"
-      />
-      <TextField
-        label="Bitiş tarihi (isteğe bağlı)"
-        value={values.endDate}
-        onChangeText={set('endDate')}
-        error={errors.endDate}
-        placeholder="YYYY-AA-GG"
-        keyboardType="numbers-and-punctuation"
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="next"
-      />
-      <TextField
-        label="Saat dilimi"
-        value={values.timezone}
-        onChangeText={set('timezone')}
-        error={errors.timezone}
-        placeholder="Europe/Istanbul"
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="done"
-      />
-      <View style={{ gap: theme.space.sm }}>
-        <Text variant="labelMedium" tone="textMuted">
-          Sık kullanılanlar
-        </Text>
-        <View style={[styles.chips, { gap: theme.space.sm }]}>
-          {TIMEZONE_SUGGESTIONS.map((zone) => (
-            <Chip
-              key={zone}
-              label={zone}
-              selected={values.timezone === zone}
-              onPress={() => set('timezone')(zone)}
+
+      <View style={{ gap: 24, paddingTop: 8 }}>
+        {/* ── Hero ── */}
+        <View style={{ gap: 4 }}>
+          <View style={[styles.badge, { backgroundColor: S.coral + '18' }]}>
+            <Compass size={14} color={S.coral} strokeWidth={2.5} />
+            <Text variant="labelSmall" style={[styles.badgeText, { color: S.coral }]}>
+              {editingId !== null ? 'Seyahatini güncelle' : 'Unutulmaz bir yolculuğa başla'}
+            </Text>
+          </View>
+          <Text variant="displayLarge" style={{ color: S.onSurface }}>
+            {editingId !== null ? 'Seyahati Düzenle' : 'Seyahatini Planla'}
+          </Text>
+          <Text variant="bodyMedium" style={{ color: S.onSurfaceVariant }}>
+            Rotanı oluşturmak için aşağıdaki bilgileri doldur.
+          </Text>
+        </View>
+
+        {/* Error */}
+        {saveError !== null ? <Banner variant="error" message={saveError} /> : null}
+
+        {/* ── Trip Name ── */}
+        <StitchInput
+          label="Seyahat adı"
+          value={values.name}
+          onChangeText={set('name')}
+          error={errors.name}
+          placeholder="Örn. Budapeşte hafta sonu"
+          autoCapitalize="sentences"
+          returnKeyType="next"
+          maxLength={200}
+          rightIcon={<Pencil size={18} color={S.outline} />}
+        />
+
+        {/* ── Timezone ── */}
+        <View style={{ gap: 8 }}>
+          <StitchInput
+            label="Saat dilimi"
+            value={values.timezone}
+            onChangeText={set('timezone')}
+            error={errors.timezone}
+            placeholder="Europe/Istanbul"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="done"
+            rightIcon={<MapPin size={18} color={S.coral} />}
+          />
+          <View style={[styles.chips, { gap: 8 }]}>
+            {TIMEZONE_SUGGESTIONS.map((zone) => (
+              <Chip
+                key={zone}
+                label={zone}
+                selected={values.timezone === zone}
+                onPress={() => set('timezone')(zone)}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* ── Travel Dates ── */}
+        <View style={{ gap: 8 }}>
+          <View style={styles.dateHeader}>
+            <Text variant="labelMedium" style={{ color: S.onSurface, fontWeight: '600' }}>
+              Seyahat tarihleri
+            </Text>
+            {dayCount !== null ? (
+              <View style={[styles.dayBadge, { backgroundColor: S.tealContainer + '33' }]}>
+                <Clock size={13} color={S.teal} strokeWidth={2.5} />
+                <Text variant="labelSmall" style={{ color: S.teal, fontWeight: '600' }}>
+                  {dayCount} gün
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.dateRow}>
+            <DateCard
+              label="Başlangıç"
+              value={values.startDate}
+              onChange={set('startDate')}
+              error={errors.startDate}
+              icon={<Calendar size={18} color={S.coral} />}
             />
-          ))}
+            <DateCard
+              label="Bitiş"
+              value={values.endDate}
+              onChange={set('endDate')}
+              error={errors.endDate}
+              icon={<CalendarCheck size={18} color={S.coral} />}
+            />
+          </View>
+        </View>
+
+        {/* ── CTA ── */}
+        <View style={{ paddingTop: 8, paddingBottom: 24 }}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={editingId !== null ? 'Kaydet' : 'Seyahat oluştur'}
+            accessibilityState={{ disabled: saving, busy: saving }}
+            disabled={saving}
+            onPress={() => void save()}
+            style={[styles.ctaButton, S.coralShadow, { backgroundColor: S.coral }]}
+          >
+            <Text variant="labelLarge" style={styles.ctaText}>
+              {editingId !== null ? 'Kaydet' : 'Seyahat oluştur'}
+            </Text>
+            <Rocket size={20} color="#ffffff" />
+          </PressableScale>
         </View>
       </View>
-      <Button
-        label={editingId !== null ? 'Kaydet' : 'Seyahat oluştur'}
-        onPress={() => void save()}
-        loading={saving}
-      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  /* Badge */
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 9999,
+    gap: 6,
+  },
+  badgeText: {
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    fontWeight: '700',
+  },
+
+  /* Input */
+  inputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+  },
+  inputText: {
+    flex: 1,
+    height: 48,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  inputIcon: {
+    marginLeft: 12,
+  },
+
+  /* Dates */
+  dateHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dayBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 9999,
+    gap: 4,
+  },
+  dateRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  dateCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  dateLabel: {
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    color: '#8c716d',
+  },
+  dateCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  dateValue: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  /* Chips */
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+  },
+
+  /* CTA */
+  ctaButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 48,
+    borderRadius: 9999,
+    gap: 8,
+  },
+  ctaText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
 });

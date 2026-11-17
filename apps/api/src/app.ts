@@ -1,3 +1,4 @@
+import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import Fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
@@ -40,6 +41,10 @@ export async function buildApp(options: BuildAppOptions = {}) {
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
+  await app.register(cors, {
+    origin: config.nodeEnv === 'production' ? false : [/^http:\/\/localhost:\d+$/],
+    credentials: true,
+  });
   await app.register(errorHandlerPlugin);
   await app.register(authPlugin);
   await app.register(rateLimit, {
