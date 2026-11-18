@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { apiClient } from '@/api/client';
-import { initializeDatabase } from '@/features/data/schema';
+import { initializeDatabase, SCHEMA_VERSION } from '@/features/data/schema';
 import { getOutboxEntries } from '@/features/trips/outbox-repository';
 import { ensureDatabaseOwner, getCursor } from '@/features/trips/sync-meta-repository';
 import { createTrip, deleteTrip, updateTrip } from '@/features/trips/trip-operations';
@@ -53,7 +53,7 @@ describe('initializeDatabase', () => {
   it('is safe to run twice and records the schema version', async () => {
     await initializeDatabase(db);
     const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(row?.user_version).toBe(1);
+    expect(row?.user_version).toBe(SCHEMA_VERSION);
     expect(await getCursor(db)).toBe(0);
   });
 });

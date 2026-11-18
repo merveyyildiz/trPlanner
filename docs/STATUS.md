@@ -5,7 +5,7 @@
 
 ## Current phase
 
-**Phase 3 — Trips, destinations & days** · state: `implementing`
+**Phase 3 — Trips, destinations & days** · state: `complete`
 
 States: `not started` → `planning` → `approved` → `implementing` → `verifying` → `complete`
 
@@ -17,7 +17,7 @@ States: `not started` → `planning` → `approved` → `implementing` → `veri
 | 0   | Foundations & architecture                            | [00-foundations](phases/00-foundations.md)               | complete (2026-11-11) |
 | 1   | Design system & app shell                             | [01-design-system](phases/01-design-system.md)           | complete (2026-11-11) |
 | 2   | Authentication                                        | [02-auth](phases/02-auth.md)                             | complete (2026-11-12) |
-| 3   | Trips, destinations & days (local-first, basic sync)  | [03-trips](phases/03-trips.md)                           | not started           |
+| 3   | Trips, destinations & days (local-first, basic sync)  | [03-trips](phases/03-trips.md)                           | complete (2026-11-18) |
 | 4   | Sync robustness & conflicts                           | [04-sync-engine](phases/04-sync-engine.md)               | not started           |
 | 5   | Daily itinerary & timeline                            | [05-itinerary-timeline](phases/05-itinerary-timeline.md) | not started           |
 | 6   | Places & daily map                                    | [06-places-maps](phases/06-places-maps.md)               | not started           |
@@ -30,7 +30,7 @@ States: `not started` → `planning` → `approved` → `implementing` → `veri
 
 _Notes to resume an interrupted phase: current step, what's done, what's next._
 
-Phase 3 step 6 (implementing): Plan approved. ADRs 0006+0007 accepted. Starting with backend (step 3: PG tables + migration), then shared contracts (step 5), then mobile (steps 6-9).
+Phase 3 complete. All checks pass, reviewer APPROVE. See completion report below.
 
 ## Approvals log
 
@@ -56,7 +56,10 @@ Phase 3 step 6 (implementing): Plan approved. ADRs 0006+0007 accepted. Starting 
 ## Deferred
 
 - GitHub Actions CI: Phase 0 spec'te opsiyonel, henüz eklenmedi.
-- Drizzle expo-sqlite migration runner: schema hazır, Phase 3'te domain tabloları ile birlikte kurulacak.
+- Items local-only (Phase 3 scope dışı, Phase 5'te sync eklenecek): items tablosu ve timeline UI eklendi ama outbox/sync yok — cihaz kaybında veri kaybolur. Kullanıcıya "sync edilmiyor" uyarısı Phase 5'te eklenecek.
+- Hardcoded hex renkler `[dayId].tsx`'de: tema token'larına taşınmalı (dark mode uyumsuz). Phase 5 timeline refactor'unda düzeltilecek.
+- `[dayId].tsx` sil butonunun dokunma alanı 30pt (44pt olmalı): a11y fix gerekli.
+- `formatCost` TL varsayımı: currency null olduğunda sembol gösterilmemeli.
 - Sheet, Skeleton, Screen component testleri: Reanimated native internals Jest altında çalışmıyor; device/Maestro test gerekli.
 - Android back button ile bottom sheet kapanması: device'da doğrulanmalı.
 - TextField ref forwarding: auth screens can't chain focus on "Next" keyboard button (returnKeyType set but no ref forwarding in TextField).

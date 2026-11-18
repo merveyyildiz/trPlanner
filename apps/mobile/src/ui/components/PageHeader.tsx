@@ -1,0 +1,110 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ArrowLeft, type LucideIcon } from 'lucide-react-native';
+
+import { Text } from './Text';
+
+const S = {
+  primary: '#ae3026',
+  tealContainer: '#00ae9c',
+  onSurfaceVariant: '#59413e',
+  surface: '#fff8f7',
+} as const;
+
+export type PageHeaderProps = {
+  title: string;
+  subtitle?: string;
+  showBack?: boolean;
+  onBack?: () => void;
+  rightIcon?: LucideIcon;
+  onRightPress?: () => void;
+};
+
+export function PageHeader({
+  title,
+  subtitle,
+  showBack = true,
+  onBack,
+  rightIcon: RightIcon,
+  onRightPress,
+}: PageHeaderProps) {
+  const router = useRouter();
+
+  return (
+    <View style={styles.header}>
+      {showBack ? (
+        <Pressable
+          onPress={onBack ?? (() => router.back())}
+          style={styles.headerBtn}
+          hitSlop={8}
+          accessibilityLabel="Geri"
+          accessibilityRole="button"
+        >
+          <ArrowLeft size={24} color={S.primary} />
+        </Pressable>
+      ) : (
+        <View style={styles.headerBtn} />
+      )}
+      <View style={styles.titleGroup}>
+        <Text variant="titleMedium" style={styles.title}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <View style={styles.subtitleRow}>
+            <View style={styles.subtitleDot} />
+            <Text variant="labelSmall" style={styles.subtitle}>
+              {subtitle}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      {RightIcon && onRightPress ? (
+        <Pressable onPress={onRightPress} style={styles.headerBtn} hitSlop={8}>
+          <RightIcon size={24} color={S.onSurfaceVariant} />
+        </Pressable>
+      ) : (
+        <View style={styles.headerBtn} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    height: 64,
+    backgroundColor: S.surface,
+  },
+  headerBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  titleGroup: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  title: {
+    color: S.primary,
+    fontWeight: '700',
+  },
+  subtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  subtitleDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: S.tealContainer,
+  },
+  subtitle: {
+    color: S.onSurfaceVariant,
+  },
+});

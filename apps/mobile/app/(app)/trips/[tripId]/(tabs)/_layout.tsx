@@ -9,8 +9,6 @@ const TAB_ICON_SIZE = 24;
 export default function TripTabsLayout() {
   const theme = useTheme();
 
-  // Icon + label together: colour alone never marks the active tab. Colours come from
-  // `focused` and our tokens because the navigator hands us an opaque ColorValue.
   const tabIcon = (Icon: LucideIcon) =>
     function TabIcon({ focused }: { focused: boolean }) {
       return (
@@ -41,30 +39,30 @@ export default function TripTabsLayout() {
           letterSpacing: theme.type.labelMedium.letterSpacing,
           ...(Platform.OS === 'web' ? { lineHeight: 16, minHeight: 16 } : {}),
         },
-        sceneStyle: { backgroundColor: theme.color.bg },
+        sceneStyle: { backgroundColor: '#ffffff' },
       }}
     >
       <Tabs.Screen
         name="overview"
         options={{
-          title: 'Overview',
-          tabBarAccessibilityLabel: 'Overview tab',
+          title: 'Genel Bakış',
+          tabBarAccessibilityLabel: 'Genel bakış sekmesi',
           tabBarIcon: tabIcon(LayoutDashboard),
         }}
       />
       <Tabs.Screen
         name="days"
         options={{
-          title: 'Days',
-          tabBarAccessibilityLabel: 'Days tab',
+          title: 'Günler',
+          tabBarAccessibilityLabel: 'Günler sekmesi',
           tabBarIcon: tabIcon(CalendarDays),
         }}
       />
       <Tabs.Screen
         name="places"
         options={{
-          title: 'Places',
-          tabBarAccessibilityLabel: 'Places tab',
+          title: 'Yerler',
+          tabBarAccessibilityLabel: 'Yerler sekmesi',
           tabBarIcon: tabIcon(MapPin),
         }}
       />

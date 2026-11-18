@@ -5,9 +5,9 @@ import { useStackScreenOptions } from '@/ui/navigation';
 export default function DaysLayout() {
   const options = useStackScreenOptions();
   return (
-    <Stack screenOptions={options}>
-      <Stack.Screen name="index" options={{ title: 'Days' }} />
-      <Stack.Screen name="[dayId]" options={{ title: 'Day' }} />
+    <Stack screenOptions={{ ...options, headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="[dayId]" />
     </Stack>
   );
 }

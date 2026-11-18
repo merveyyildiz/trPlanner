@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useGlobalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   CalendarDays,
   Clock,
   Compass,
@@ -21,7 +20,16 @@ import { formatDate, formatWeekday } from '@/features/trips/format';
 import { createItem } from '@/features/trips/item-operations';
 import type { Item, ItemKind } from '@/features/trips/trip-types';
 import { useDayItems, useTripDetail } from '@/features/trips/use-trips';
-import { EmptyState, ErrorState, PressableScale, Screen, Skeleton, Text, TextField } from '@/ui';
+import {
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  PressableScale,
+  Screen,
+  Skeleton,
+  Text,
+  TextField,
+} from '@/ui';
 
 // ── Stitch design tokens ──
 const S = {
@@ -522,28 +530,12 @@ export default function DayTimelineScreen() {
     <View style={styles.root}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* ── Header ── */}
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.headerBtn} hitSlop={8}>
-          <ArrowLeft size={24} color={S.primary} />
-        </Pressable>
-        <View style={{ alignItems: 'center' }}>
-          <Text variant="titleMedium" style={{ color: S.primary, fontWeight: '700' }}>
-            {trip?.name ?? 'Seyahat'}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <View
-              style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: S.tealContainer }}
-            />
-            <Text variant="labelSmall" style={{ color: S.onSurfaceVariant }}>
-              Zaman Çizelgesi
-            </Text>
-          </View>
-        </View>
-        <Pressable style={styles.headerBtn} hitSlop={8}>
-          <MoreHorizontal size={24} color={S.onSurfaceVariant} />
-        </Pressable>
-      </View>
+      <PageHeader
+        title={trip?.name ?? 'Seyahat'}
+        subtitle="Zaman Çizelgesi"
+        rightIcon={MoreHorizontal}
+        onRightPress={() => {}}
+      />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
         {/* ── Date & Day Title ── */}
@@ -676,24 +668,7 @@ export default function DayTimelineScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: S.surfaceLowest,
-  },
-
-  // Header
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    height: 64,
-    backgroundColor: S.surface,
-  },
-  headerBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: '#ffffff',
   },
 
   // Date section

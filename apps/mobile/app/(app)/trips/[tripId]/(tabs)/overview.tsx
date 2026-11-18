@@ -23,6 +23,7 @@ import {
   EmptyState,
   ErrorState,
   ListRow,
+  PageHeader,
   Screen,
   Sheet,
   Skeleton,
@@ -42,30 +43,39 @@ export default function OverviewScreen() {
 
   if (loading) {
     return (
-      <Screen edges={['top', 'left', 'right']}>
-        <Skeleton shape="rect" width="70%" height={32} />
-        <Skeleton shape="text" lines={2} />
-        <Skeleton shape="rect" height={96} />
-      </Screen>
+      <View style={styles.root}>
+        <PageHeader title="..." subtitle="Genel Bakış" onBack={() => router.push('/trips')} />
+        <Screen edges={['left', 'right']}>
+          <Skeleton shape="rect" width="70%" height={32} />
+          <Skeleton shape="text" lines={2} />
+          <Skeleton shape="rect" height={96} />
+        </Screen>
+      </View>
     );
   }
   if (error !== null) {
     return (
-      <Screen edges={['top', 'left', 'right']}>
-        <ErrorState message="Seyahat cihazdan okunamadı." onRetry={refresh} />
-      </Screen>
+      <View style={styles.root}>
+        <PageHeader title="Hata" subtitle="Genel Bakış" onBack={() => router.push('/trips')} />
+        <Screen edges={['left', 'right']}>
+          <ErrorState message="Seyahat cihazdan okunamadı." onRetry={refresh} />
+        </Screen>
+      </View>
     );
   }
   if (trip === null) {
     return (
-      <Screen edges={['top', 'left', 'right']}>
-        <EmptyState
-          icon={SearchX}
-          title="Seyahat bulunamadı"
-          description="Bu seyahat silinmiş olabilir."
-          action={{ label: 'Seyahatlerime dön', onPress: () => router.replace('/trips') }}
-        />
-      </Screen>
+      <View style={styles.root}>
+        <PageHeader title="Bulunamadı" onBack={() => router.push('/trips')} />
+        <Screen edges={['left', 'right']}>
+          <EmptyState
+            icon={SearchX}
+            title="Seyahat bulunamadı"
+            description="Bu seyahat silinmiş olabilir."
+            action={{ label: 'Seyahatlerime dön', onPress: () => router.replace('/trips') }}
+          />
+        </Screen>
+      </View>
     );
   }
 
@@ -85,80 +95,84 @@ export default function OverviewScreen() {
   };
 
   return (
-    <Screen scroll edges={['top', 'left', 'right']}>
-      <View style={{ gap: theme.space.sm }}>
-        <Text variant="displayMedium" accessibilityRole="header">
-          {trip.name}
-        </Text>
-        <Text variant="bodyLarge" tone="textMuted">
-          {formatDateRange(trip.start_date, trip.end_date)}
-        </Text>
-        <Chip label={statusLabel(status)} icon={statusIcon(status)} />
-      </View>
-
-      <SyncIndicator />
-
-      <Card>
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Text variant="displaySmall">{days.length}</Text>
-            <Text variant="labelMedium" tone="textMuted">
-              {dayCountLabel(days.length)}
-            </Text>
-          </View>
-          <View style={styles.stat}>
-            <Text variant="displaySmall">{destinations.length}</Text>
-            <Text variant="labelMedium" tone="textMuted">
-              {destinationCountLabel(destinations.length)}
-            </Text>
-          </View>
-        </View>
-      </Card>
-
-      {destinations.length > 0 ? (
-        <View>
-          <Text variant="titleMedium" accessibilityRole="header">
-            Destinasyonlar
+    <View style={styles.root}>
+      <PageHeader title={trip.name} subtitle="Genel Bakış" onBack={() => router.push('/trips')} />
+      <Screen scroll edges={['left', 'right', 'bottom']}>
+        <View style={{ gap: theme.space.sm }}>
+          <Text variant="bodyLarge" tone="textMuted">
+            {formatDateRange(trip.start_date, trip.end_date)}
           </Text>
-          {destinations.map((destination, index) => (
-            <View key={destination.id}>
-              {index > 0 ? <Divider /> : null}
-              <ListRow
-                icon={MapPin}
-                title={destination.name}
-                subtitle={destination.country_code ?? destination.timezone}
-              />
-            </View>
-          ))}
+          <Chip label={statusLabel(status)} icon={statusIcon(status)} />
         </View>
-      ) : null}
 
-      <View style={{ gap: theme.space.sm }}>
-        <Button
-          label="Düzenle"
-          variant="secondary"
-          onPress={() => router.push(`/trips/create?tripId=${trip.id}`)}
-        />
-        <Button label="Seyahati sil" variant="ghost" onPress={() => setConfirmingDelete(true)} />
-      </View>
+        <SyncIndicator />
 
-      <Sheet
-        visible={confirmingDelete}
-        onDismiss={() => setConfirmingDelete(false)}
-        title="Seyahat silinsin mi?"
-      >
-        <Text variant="bodyMedium" tone="textMuted">
-          {`"${trip.name}" ve içindeki tüm günler ve destinasyonlar silinecek.`}
-        </Text>
-        {deleteError !== null ? <Banner variant="error" message={deleteError} /> : null}
-        <Button label="Evet, sil" onPress={() => void confirmDelete()} loading={deleting} />
-        <Button label="Vazgeç" variant="ghost" onPress={() => setConfirmingDelete(false)} />
-      </Sheet>
-    </Screen>
+        <Card>
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              <Text variant="displaySmall">{days.length}</Text>
+              <Text variant="labelMedium" tone="textMuted">
+                {dayCountLabel(days.length)}
+              </Text>
+            </View>
+            <View style={styles.stat}>
+              <Text variant="displaySmall">{destinations.length}</Text>
+              <Text variant="labelMedium" tone="textMuted">
+                {destinationCountLabel(destinations.length)}
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        {destinations.length > 0 ? (
+          <View>
+            <Text variant="titleMedium" accessibilityRole="header">
+              Destinasyonlar
+            </Text>
+            {destinations.map((destination, index) => (
+              <View key={destination.id}>
+                {index > 0 ? <Divider /> : null}
+                <ListRow
+                  icon={MapPin}
+                  title={destination.name}
+                  subtitle={destination.country_code ?? destination.timezone}
+                />
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <View style={{ gap: theme.space.sm }}>
+          <Button
+            label="Düzenle"
+            variant="secondary"
+            onPress={() => router.push(`/trips/create?tripId=${trip.id}`)}
+          />
+          <Button label="Seyahati sil" variant="ghost" onPress={() => setConfirmingDelete(true)} />
+        </View>
+
+        <Sheet
+          visible={confirmingDelete}
+          onDismiss={() => setConfirmingDelete(false)}
+          title="Seyahat silinsin mi?"
+        >
+          <Text variant="bodyMedium" tone="textMuted">
+            {`"${trip.name}" ve içindeki tüm günler ve destinasyonlar silinecek.`}
+          </Text>
+          {deleteError !== null ? <Banner variant="error" message={deleteError} /> : null}
+          <Button label="Evet, sil" onPress={() => void confirmDelete()} loading={deleting} />
+          <Button label="Vazgeç" variant="ghost" onPress={() => setConfirmingDelete(false)} />
+        </Sheet>
+      </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
   stats: {
     flexDirection: 'row',
   },

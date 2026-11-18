@@ -1,5 +1,39 @@
-import { PlaceholderScreen } from '@/features/shell/PlaceholderScreen';
+import { StyleSheet, View } from 'react-native';
+import { useGlobalSearchParams, useRouter } from 'expo-router';
+
+import { useTripDetail } from '@/features/trips/use-trips';
+import { PageHeader, Text } from '@/ui';
 
 export default function PlacesScreen() {
-  return <PlaceholderScreen name="Places" edges={['top', 'left', 'right']} />;
+  const { tripId } = useGlobalSearchParams<{ tripId: string }>();
+  const router = useRouter();
+  const { trip } = useTripDetail(tripId);
+
+  return (
+    <View style={styles.root}>
+      <PageHeader
+        title={trip?.name ?? 'Seyahat'}
+        subtitle="Yerler"
+        onBack={() => router.push('/trips')}
+      />
+      <View style={styles.content}>
+        <Text variant="bodyMedium" tone="textMuted">
+          Yerler yakında burada görünecek.
+        </Text>
+      </View>
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+});
