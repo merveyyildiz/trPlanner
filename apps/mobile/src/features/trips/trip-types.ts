@@ -87,6 +87,20 @@ export interface OutboxEntry {
 
 export type NewOutboxEntry = Omit<OutboxEntry, 'retry_count' | 'last_error'>;
 
+export type ConflictType = 'field' | 'delete_vs_edit' | 'edit_vs_delete';
+
+export type ConflictEntry = {
+  id: string;
+  entity: string;
+  entity_id: string;
+  conflict_type: ConflictType;
+  field_name: string | null;
+  my_value: string | null;
+  their_value: string | null;
+  base_value: string | null;
+  created_at: string;
+};
+
 // Marker stored in outbox.last_error for entries the server answered with `conflict`.
 // They stay queued (nothing is dropped) but are not re-pushed until Phase 4 resolves them.
 export const CONFLICT_MARKER = 'conflict';

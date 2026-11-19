@@ -5,7 +5,7 @@
 
 ## Current phase
 
-**Phase 3 — Trips, destinations & days** · state: `complete`
+**Phase 4 — Sync robustness & conflict handling** · state: `complete`
 
 States: `not started` → `planning` → `approved` → `implementing` → `verifying` → `complete`
 
@@ -18,7 +18,7 @@ States: `not started` → `planning` → `approved` → `implementing` → `veri
 | 1   | Design system & app shell                             | [01-design-system](phases/01-design-system.md)           | complete (2026-11-11) |
 | 2   | Authentication                                        | [02-auth](phases/02-auth.md)                             | complete (2026-11-12) |
 | 3   | Trips, destinations & days (local-first, basic sync)  | [03-trips](phases/03-trips.md)                           | complete (2026-11-18) |
-| 4   | Sync robustness & conflicts                           | [04-sync-engine](phases/04-sync-engine.md)               | not started           |
+| 4   | Sync robustness & conflicts                           | [04-sync-engine](phases/04-sync-engine.md)               | complete (2026-11-18) |
 | 5   | Daily itinerary & timeline                            | [05-itinerary-timeline](phases/05-itinerary-timeline.md) | not started           |
 | 6   | Places & daily map                                    | [06-places-maps](phases/06-places-maps.md)               | not started           |
 | 7   | Transportation, accommodation, food & notes           | [07-bookings-notes](phases/07-bookings-notes.md)         | not started           |
@@ -30,7 +30,7 @@ States: `not started` → `planning` → `approved` → `implementing` → `veri
 
 _Notes to resume an interrupted phase: current step, what's done, what's next._
 
-Phase 3 complete. All checks pass, reviewer APPROVE. See completion report below.
+Phase 4 complete (2026-11-18). All 10 steps implemented, reviewer approved, 267 tests pass.
 
 ## Approvals log
 
@@ -40,6 +40,7 @@ Phase 3 complete. All checks pass, reviewer APPROVE. See completion report below
 | 2026-11-11 | 1     | Plan approved. Decisions: Warm Earth design direction (Outfit+Inter, terracotta accent), Lucide Icons, bottom tabs + stack navigation                                                                 |
 | 2026-11-12 | 2     | Plan approved. Decisions: ADR 0005 — self-hosted auth, Argon2id, JWT+rotating refresh, 6-digit reset code, Resend (console in dev), cached offline sessions                                           |
 | 2026-11-12 | 3     | Decisions: ADR 0006 manual PRAGMA user_version, ADR 0007 fractional-indexing, custom TZ picker. Plan approved.                                                                                        |
+| 2026-11-18 | 4     | Decisions: ADR 0008 conflict UX (banner+sheet), ADR 0009 tombstone 90-day retention, ADR 0010 outbox coalescing at write. Plan approved.                                                              |
 
 ## Decisions
 
@@ -52,6 +53,9 @@ Phase 3 complete. All checks pass, reviewer APPROVE. See completion report below
 | [0005](decisions/0005-auth-strategy.md)             | Auth strategy             | Accepted |
 | [0006](decisions/0006-sqlite-migration-strategy.md) | SQLite migration strategy | Accepted |
 | [0007](decisions/0007-fractional-index-library.md)  | Fractional index library  | Accepted |
+| [0008](decisions/0008-conflict-ux.md)               | Conflict resolution UX    | Accepted |
+| [0009](decisions/0009-tombstone-retention.md)       | Tombstone retention       | Accepted |
+| [0010](decisions/0010-outbox-coalescing.md)         | Outbox coalescing         | Accepted |
 
 ## Deferred
 
@@ -66,6 +70,9 @@ Phase 3 complete. All checks pass, reviewer APPROVE. See completion report below
 - Auth screen component tests: loading/error/empty states untested in Jest (need device/Maestro for full coverage).
 - token-store.ts and AuthProvider.tsx unit tests: secure-store behavior, web fallback, session restore untested.
 - Test DB isolation: API integration tests delete all rows in beforeEach; a separate test DB would be safer.
+- Conflict resolution UI device test: ConflictListSheet/ConflictDetailSheet not tested on real device; Maestro E2E needed.
+- Server restore endpoint: delete-vs-edit "restore with my edits" currently re-queues as create; a dedicated un-delete endpoint would be cleaner.
+- Tombstone purge cron job: documented in ADR 0009 (90-day retention) but not implemented; needed before prod.
 
 ## Known issues
 

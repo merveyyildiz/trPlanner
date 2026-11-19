@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { apiClient } from '@/api/client';
 import { initializeDatabase, SCHEMA_VERSION } from '@/features/data/schema';
-import { getOutboxEntries } from '@/features/trips/outbox-repository';
+import { addToOutbox, clearOutbox, getOutboxEntries } from '@/features/trips/outbox-repository';
 import { ensureDatabaseOwner, getCursor } from '@/features/trips/sync-meta-repository';
 import { createTrip, deleteTrip, updateTrip } from '@/features/trips/trip-operations';
 import {
@@ -14,6 +14,7 @@ import {
 import { CONFLICT_MARKER, type OutboxEntry } from '@/features/trips/trip-types';
 import { createTestDb } from '@/test-utils/sqlite-test-db';
 
+import { getConflictsForEntity } from '../conflict-repository';
 import { pullChanges, pushOutbox, runSync, selectPushBatch } from '../sync-engine';
 
 jest.mock('expo-crypto', () => ({
@@ -47,6 +48,14 @@ function appliedFor(count: number, startVersion = 1): { results: unknown[] } {
       serverSeq: i + 1,
     })),
   };
+}
+
+// Pretends everything queued so far reached the server, so later edits are not coalesced into
+// still-pending creates.
+async function markAllSynced(database: SQLiteDatabase): Promise<void> {
+  await clearOutbox(database);
+  await database.runAsync('UPDATE trips SET version = 1');
+  await database.runAsync('UPDATE trip_days SET version = 1');
 }
 
 describe('initializeDatabase', () => {
@@ -112,13 +121,14 @@ describe('local operations', () => {
 
   it('updates only changed fields and records the base snapshot', async () => {
     const id = await createTrip(db, { name: 'Old', primaryTimezone: 'Europe/Istanbul' });
+    await markAllSynced(db);
     await updateTrip(db, id, { name: 'New', primaryTimezone: 'Europe/Istanbul' });
 
     const entries = await getOutboxEntries(db);
     const update = entries.find((e) => e.op === 'update');
     expect(JSON.parse(update?.patch ?? '{}')).toEqual({ name: 'New' });
     expect(JSON.parse(update?.base_snapshot ?? '{}')).toEqual({ name: 'Old' });
-    expect(update?.base_version).toBe(0);
+    expect(update?.base_version).toBe(1);
   });
 
   it('adds and removes days when the date range changes, keeping days that stay', async () => {
@@ -130,13 +140,14 @@ describe('local operations', () => {
     });
     const before = await getDaysByTripId(db, id);
     const keptId = before.find((d) => d.date === '2026-05-02')?.id;
+    await markAllSynced(db);
 
     await updateTrip(db, id, { startDate: '2026-05-02', endDate: '2026-05-04' });
 
     const after = await getDaysByTripId(db, id);
     expect(after.map((d) => d.date)).toEqual(['2026-05-02', '2026-05-03', '2026-05-04']);
     expect(after.find((d) => d.date === '2026-05-02')?.id).toBe(keptId);
-    const ops = (await getOutboxEntries(db)).slice(4).map((e) => `${e.entity}:${e.op}`);
+    const ops = (await getOutboxEntries(db)).map((e) => `${e.entity}:${e.op}`);
     expect(ops).toEqual(['trips:update', 'trip_days:create', 'trip_days:delete']);
   });
 
@@ -147,6 +158,7 @@ describe('local operations', () => {
       endDate: '2026-05-02',
       primaryTimezone: 'Europe/Istanbul',
     });
+    await markAllSynced(db);
     await deleteTrip(db, id);
 
     expect(await getAllTrips(db)).toHaveLength(0);
@@ -216,7 +228,19 @@ describe('pushOutbox', () => {
 
   it('removes applied entries, stores versions and rebases follow-up edits', async () => {
     const id = await createTrip(db, { name: 'A', primaryTimezone: 'Europe/Istanbul' });
-    await updateTrip(db, id, { name: 'B' });
+    // Queued directly: models an edit made while the create is already on its way to the server
+    // (coalescing would otherwise fold it into the create).
+    await addToOutbox(db, {
+      id: 'follow-up',
+      mutation_id: 'follow-up-mutation',
+      entity: 'trips',
+      entity_id: id,
+      op: 'update',
+      patch: '{"name":"B"}',
+      base_version: 0,
+      base_snapshot: '{"name":"A"}',
+      created_at: '2026-01-01T00:00:00.000Z',
+    });
     const client = fakeClient();
     client.postAuth.mockResolvedValueOnce({ data: appliedFor(1, 1) });
 
@@ -249,7 +273,7 @@ describe('pushOutbox', () => {
     expect(entries[0]?.last_error).toBeNull();
   });
 
-  it('keeps a conflicted mutation queued, shows the server copy and does not resend it', async () => {
+  it('records a contested field as a conflict, shows the server copy and does not resend it', async () => {
     const id = await createTrip(db, { name: 'Mine', primaryTimezone: 'Europe/Istanbul' });
     const client = fakeClient();
     client.postAuth.mockResolvedValueOnce({ data: appliedFor(1, 1) });
@@ -283,9 +307,12 @@ describe('pushOutbox', () => {
     expect(conflicted.conflicts).toBe(1);
     expect((await getTripById(db, id))?.name).toBe('Server edit');
     expect((await getTripById(db, id))?.version).toBe(4);
-    const [queued] = await getOutboxEntries(db);
-    expect(queued?.last_error).toBe(CONFLICT_MARKER);
-    expect(JSON.parse(queued?.patch ?? '{}')).toEqual({ name: 'Local edit' });
+    // Both sides now live in the conflicts table, so the queued mutation is gone.
+    expect(await getOutboxEntries(db)).toHaveLength(0);
+    const [conflict] = await getConflictsForEntity(db, 'trips', id);
+    expect(conflict?.field_name).toBe('name');
+    expect(conflict?.my_value).toBe(JSON.stringify('Local edit'));
+    expect(conflict?.their_value).toBe(JSON.stringify('Server edit'));
 
     client.postAuth.mockClear();
     const again = await pushOutbox(db, client);

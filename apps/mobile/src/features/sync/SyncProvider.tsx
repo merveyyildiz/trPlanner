@@ -14,9 +14,12 @@ import NetInfo from '@react-native-community/netinfo';
 import { apiClient } from '@/api/client';
 import { subscribeToDataChanges, subscribeToLocalWrites } from '@/features/data/data-events';
 import { useDb } from '@/features/data/DatabaseProvider';
-import { getConflictCount, getOutboxCount } from '@/features/trips/outbox-repository';
+import { getParkedConflictCount, getOutboxCount } from '@/features/trips/outbox-repository';
 import { getLastSyncAt } from '@/features/trips/sync-meta-repository';
+import type { ConflictEntry } from '@/features/trips/trip-types';
 
+import { getAllConflicts } from './conflict-repository';
+import { resolveConflict as applyResolution, type Resolution } from './conflict-resolver';
 import { runSync } from './sync-engine';
 
 export type SyncStatus = 'idle' | 'syncing' | 'error';
@@ -26,10 +29,18 @@ export type SyncContextValue = {
   lastSyncAt: Date | null;
   // Every change not yet acknowledged by the server, conflicts included.
   pendingCount: number;
+  // Records (not fields) waiting for the user's decision.
   conflictCount: number;
+  conflicts: ConflictEntry[];
   errorMessage: string | null;
   triggerSync: () => void;
   notifyLocalWrite: () => void;
+  refreshConflicts: () => Promise<void>;
+  resolveConflict: (
+    entity: string,
+    entityId: string,
+    resolutions: Record<string, Resolution>,
+  ) => Promise<void>;
 };
 
 const SyncContext = createContext<SyncContextValue | null>(null);
@@ -50,6 +61,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [conflictCount, setConflictCount] = useState(0);
+  const [conflicts, setConflicts] = useState<ConflictEntry[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // A ref lock (not state) so two triggers in the same tick can never start two runs.
@@ -62,15 +74,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const refreshCounts = useCallback(async (): Promise<void> => {
     try {
-      const [total, conflicts] = await Promise.all([getOutboxCount(db), getConflictCount(db)]);
+      const [total, parked, entries] = await Promise.all([
+        getOutboxCount(db),
+        getParkedConflictCount(db),
+        getAllConflicts(db),
+      ]);
       if (mountedRef.current) {
         setPendingCount(total);
-        setConflictCount(conflicts);
+        setConflicts(entries);
+        // Parked outbox entries (unexpected conflicts) count too, so nothing hides silently.
+        const records = new Set(entries.map((c) => `${c.entity}:${c.entity_id}`));
+        setConflictCount(records.size + parked);
       }
     } catch {
       // Counts are informational; a failed read must not break the UI.
     }
   }, [db]);
+
+  const refreshConflicts = refreshCounts;
 
   const runRef = useRef<() => Promise<void>>(async () => {});
 
@@ -137,6 +158,19 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const triggerSync = useCallback((): void => {
     void run();
   }, [run]);
+
+  const resolveConflict = useCallback(
+    async (
+      entity: string,
+      entityId: string,
+      resolutions: Record<string, Resolution>,
+    ): Promise<void> => {
+      await applyResolution(db, entity, entityId, resolutions);
+      await refreshConflicts();
+      triggerSync();
+    },
+    [db, refreshConflicts, triggerSync],
+  );
 
   const notifyLocalWrite = useCallback((): void => {
     if (debounceTimer.current !== null) {
@@ -205,18 +239,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       lastSyncAt,
       pendingCount,
       conflictCount,
+      conflicts,
       errorMessage,
       triggerSync,
       notifyLocalWrite,
+      refreshConflicts,
+      resolveConflict,
     }),
     [
       syncStatus,
       lastSyncAt,
       pendingCount,
       conflictCount,
+      conflicts,
       errorMessage,
       triggerSync,
       notifyLocalWrite,
+      refreshConflicts,
+      resolveConflict,
     ],
   );
 

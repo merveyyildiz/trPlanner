@@ -1,10 +1,76 @@
 import { z } from 'zod';
+import {
+  DestinationCreatePatch,
+  DestinationUpdatePatch,
+  TripCreatePatch,
+  TripDayCreatePatch,
+  TripDayUpdatePatch,
+  TripUpdatePatch,
+} from './trips.js';
 
 export const MutationOp = z.enum(['create', 'update', 'delete']);
 export type MutationOp = z.infer<typeof MutationOp>;
 
-export const SyncEntity = z.enum(['trips', 'destinations', 'trip_days']);
-export type SyncEntity = z.infer<typeof SyncEntity>;
+// ---- entity registry -------------------------------------------------------------------
+// Single list of syncable entities. Adding an entity here (plus an applier on the API and a
+// mapping on the device) is what makes it sync; SyncEntity is derived from the keys.
+
+export interface SyncEntityMeta {
+  /** Wire name; equals the registry key and the PostgreSQL table name. */
+  readonly entity: string;
+  readonly tableName: string;
+  /** Entity that must exist first; drives push ordering (parents before children). */
+  readonly parent: string | null;
+  readonly createSchema: z.ZodType;
+  readonly updateSchema: z.ZodType;
+}
+
+export const SYNC_ENTITY_REGISTRY = {
+  trips: {
+    entity: 'trips',
+    tableName: 'trips',
+    parent: null,
+    createSchema: TripCreatePatch,
+    updateSchema: TripUpdatePatch,
+  },
+  destinations: {
+    entity: 'destinations',
+    tableName: 'destinations',
+    parent: 'trips',
+    createSchema: DestinationCreatePatch,
+    updateSchema: DestinationUpdatePatch,
+  },
+  trip_days: {
+    entity: 'trip_days',
+    tableName: 'trip_days',
+    parent: 'destinations',
+    createSchema: TripDayCreatePatch,
+    updateSchema: TripDayUpdatePatch,
+  },
+} as const satisfies Record<string, SyncEntityMeta>;
+
+export type SyncEntity = keyof typeof SYNC_ENTITY_REGISTRY;
+
+const SYNC_ENTITY_NAMES = Object.keys(SYNC_ENTITY_REGISTRY) as [SyncEntity, ...SyncEntity[]];
+
+export const SyncEntity = z.enum(SYNC_ENTITY_NAMES);
+
+export function getSyncEntityMeta(entity: SyncEntity): SyncEntityMeta {
+  return SYNC_ENTITY_REGISTRY[entity];
+}
+
+/** Entities ordered so every parent precedes its children (trips, destinations, trip_days). */
+export const SYNC_ENTITIES_PUSH_ORDER: readonly SyncEntity[] = (() => {
+  const ordered: SyncEntity[] = [];
+  const visit = (name: SyncEntity): void => {
+    if (ordered.includes(name)) return;
+    const parent = SYNC_ENTITY_REGISTRY[name].parent;
+    if (parent !== null) visit(parent as SyncEntity);
+    ordered.push(name);
+  };
+  SYNC_ENTITY_NAMES.forEach(visit);
+  return ordered;
+})();
 
 const JsonObject = z.record(z.string(), z.unknown());
 

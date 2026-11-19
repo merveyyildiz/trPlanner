@@ -1,0 +1,3 @@
+CREATE INDEX "destinations_deleted_at_idx" ON "destinations" USING btree ("deleted_at") WHERE "destinations"."deleted_at" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "trip_days_deleted_at_idx" ON "trip_days" USING btree ("deleted_at") WHERE "trip_days"."deleted_at" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "trips_deleted_at_idx" ON "trips" USING btree ("deleted_at") WHERE "trips"."deleted_at" IS NOT NULL;

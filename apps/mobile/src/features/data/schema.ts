@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 // Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const SCHEMA_V1 = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -115,6 +115,24 @@ const SCHEMA_V2 = `
   CREATE INDEX IF NOT EXISTS idx_items_server_seq ON items(server_seq);
 `;
 
+const SCHEMA_V3 = `
+  CREATE TABLE IF NOT EXISTS conflicts (
+    id TEXT PRIMARY KEY NOT NULL,
+    entity TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    conflict_type TEXT NOT NULL CHECK(conflict_type IN ('field', 'delete_vs_edit', 'edit_vs_delete')),
+    field_name TEXT,
+    my_value TEXT,
+    their_value TEXT,
+    base_value TEXT,
+    created_at TEXT NOT NULL
+  );
+  -- Delete-type conflicts (field_name IS NULL) rely on the caller's transaction for uniqueness.
+  CREATE UNIQUE INDEX IF NOT EXISTS conflicts_entity_field_key
+    ON conflicts(entity, entity_id, field_name) WHERE field_name IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS conflicts_entity_idx ON conflicts(entity, entity_id);
+`;
+
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   // Connection settings must be applied outside the migration transaction.
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -138,6 +156,9 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     }
     if (version < 2) {
       await db.execAsync(SCHEMA_V2);
+    }
+    if (version < 3) {
+      await db.execAsync(SCHEMA_V3);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

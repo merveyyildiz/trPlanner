@@ -1,8 +1,10 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { randomUUID } from 'expo-crypto';
 import {
   SyncEntity,
   SyncPullResponse,
   SyncPushResponse,
+  threeWayMerge,
   type Mutation,
   type MutationOp,
 } from '@trplanner/shared';
@@ -14,6 +16,7 @@ import {
   getOutboxEntries,
   rebaseOutboxForEntity,
   removeFromOutbox,
+  rewriteOutboxEntry,
   updateOutboxError,
 } from '@/features/trips/outbox-repository';
 import {
@@ -22,11 +25,19 @@ import {
   upsertWireRow,
 } from '@/features/trips/trip-repository';
 import { getCursor, setCursor, setLastSyncAt } from '@/features/trips/sync-meta-repository';
-import { CONFLICT_MARKER, type OutboxEntry } from '@/features/trips/trip-types';
+import { CONFLICT_MARKER, type ConflictType, type OutboxEntry } from '@/features/trips/trip-types';
+
+import { insertConflict } from './conflict-repository';
 
 type ApiClient = typeof ApiClientInstance;
 
 export const PUSH_BATCH_SIZE = 50;
+// Stops a server that keeps answering `conflict` from spinning the rebase loop forever.
+export const MAX_REBASE_ATTEMPTS = 3;
+// Ordering keys are presentation: the server value wins without asking (offline-sync skill).
+// deleted_at is judged by threeWayMerge's isDeleteConflict; two deletes with different timestamps
+// are not a field conflict.
+const AUTO_RESOLVE_FIELDS = ['sort_key', 'deleted_at'];
 const PULL_PAGE_SIZE = 500;
 // Upper bounds so a misbehaving server can never keep the loop spinning forever.
 const MAX_PUSH_ROUNDS = 200;
@@ -41,6 +52,8 @@ export interface RejectedMutation {
 export interface PushResult {
   applied: number;
   conflicts: number;
+  // Conflicts the 3-way merge settled without the user; they are queued again for the next round.
+  rebased: number;
   rejected: RejectedMutation[];
   // Eligible entries still waiting after this batch.
   hasMore: boolean;
@@ -119,8 +132,162 @@ export function toMutation(entry: OutboxEntry): Mutation {
   };
 }
 
-export async function pushOutbox(db: SQLiteDatabase, client: ApiClient): Promise<PushResult> {
-  const empty: PushResult = { applied: 0, conflicts: 0, rejected: [], hasMore: false, error: null };
+type ConflictOutcome = 'rebased' | 'conflict' | 'unresolved';
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/**
+ * Settles a server `conflict` with a field-level 3-way merge (base = outbox snapshot, mine = the
+ * queued patch, theirs = the server row). Runs inside the caller's transaction.
+ * - nothing contested: the entry is re-based onto the server version and pushed again;
+ * - contested fields or delete-vs-edit: both sides go to the `conflicts` table and the local row
+ *   shows the server copy. Uncontested edits from the same patch stay queued so none is lost.
+ * `unresolved` means the caller should fall back to parking the entry with CONFLICT_MARKER.
+ */
+async function settleConflict(
+  tx: SQLiteDatabase,
+  entity: SyncEntity,
+  entry: OutboxEntry,
+  theirs: Record<string, unknown>,
+  rebaseAttempts: Map<string, number>,
+): Promise<ConflictOutcome> {
+  if (entry.op === 'create') {
+    return 'unresolved';
+  }
+  const theirsVersion = theirs.version;
+  if (typeof theirsVersion !== 'number') {
+    return 'unresolved';
+  }
+  let base: Record<string, unknown>;
+  let patch: Record<string, unknown>;
+  try {
+    base = parseJsonObject(entry.base_snapshot);
+    patch = parseJsonObject(entry.patch);
+  } catch {
+    return 'unresolved';
+  }
+
+  const localDeleted = entry.op === 'delete';
+  const mine: Record<string, unknown> = localDeleted
+    ? { deleted_at: entry.created_at }
+    : { ...base, ...patch };
+  const { merged, contestedFields, isDeleteConflict } = threeWayMerge(
+    base,
+    mine,
+    theirs,
+    AUTO_RESOLVE_FIELDS,
+  );
+  const now = new Date().toISOString();
+
+  // Fields of my patch the server never touched (or equals already) merge cleanly. Only those
+  // that still differ from the server need pushing.
+  const keptPatch: Record<string, unknown> = {};
+  const keptSnapshot: Record<string, unknown> = {};
+  if (!localDeleted && !isDeleteConflict) {
+    for (const field of Object.keys(patch)) {
+      if (contestedFields.includes(field)) continue;
+      if (sameValue(merged[field], patch[field]) && !sameValue(theirs[field], patch[field])) {
+        keptPatch[field] = patch[field];
+        keptSnapshot[field] = theirs[field] ?? null;
+      }
+    }
+  }
+
+  const finishEntry = async (): Promise<void> => {
+    if (Object.keys(keptPatch).length === 0) {
+      await rebaseOutboxForEntity(tx, entry.entity, entry.entity_id, entry.id, theirsVersion);
+      await removeFromOutbox(tx, entry.id);
+      return;
+    }
+    await rewriteOutboxEntry(tx, entry.id, {
+      mutationId: randomUUID(),
+      patch: keptPatch,
+      baseVersion: theirsVersion,
+      baseSnapshot: keptSnapshot,
+    });
+  };
+
+  if (isDeleteConflict || contestedFields.length > 0) {
+    const type: ConflictType = isDeleteConflict
+      ? localDeleted
+        ? 'edit_vs_delete'
+        : 'delete_vs_edit'
+      : 'field';
+    if (type === 'field') {
+      for (const field of contestedFields) {
+        await insertConflict(tx, {
+          id: randomUUID(),
+          entity: entry.entity,
+          entity_id: entry.entity_id,
+          conflict_type: 'field',
+          field_name: field,
+          my_value: JSON.stringify(mine[field] ?? null),
+          their_value: JSON.stringify(theirs[field] ?? null),
+          base_value: JSON.stringify(base[field] ?? null),
+          created_at: now,
+        });
+      }
+    } else {
+      await insertConflict(tx, {
+        id: randomUUID(),
+        entity: entry.entity,
+        entity_id: entry.entity_id,
+        conflict_type: type,
+        field_name: null,
+        // The user's side is kept whole so "restore with my edits" can replay it later.
+        my_value: JSON.stringify(mine),
+        their_value: JSON.stringify({ deleted_at: theirs.deleted_at ?? null }),
+        base_value: JSON.stringify(base),
+        created_at: now,
+      });
+    }
+    // The local row shows the server copy; contested fields come back only if the user picks them.
+    await upsertWireRow(tx, entity, { ...theirs, ...keptPatch });
+    if (isDeleteConflict) {
+      await rebaseOutboxForEntity(tx, entry.entity, entry.entity_id, entry.id, theirsVersion);
+      await removeFromOutbox(tx, entry.id);
+    } else {
+      await finishEntry();
+    }
+    return 'conflict';
+  }
+
+  const key = entityKey(entry);
+  const attempts = rebaseAttempts.get(key) ?? 0;
+  if (attempts >= MAX_REBASE_ATTEMPTS) {
+    return 'unresolved';
+  }
+  rebaseAttempts.set(key, attempts + 1);
+  await upsertWireRow(tx, entity, { ...theirs, ...keptPatch });
+  if (localDeleted) {
+    // Both sides deleted the record: re-sending the delete lets the server acknowledge it.
+    await rewriteOutboxEntry(tx, entry.id, {
+      mutationId: randomUUID(),
+      patch: {},
+      baseVersion: theirsVersion,
+      baseSnapshot: {},
+    });
+    return 'rebased';
+  }
+  await finishEntry();
+  return 'rebased';
+}
+
+export async function pushOutbox(
+  db: SQLiteDatabase,
+  client: ApiClient,
+  rebaseAttempts: Map<string, number> = new Map(),
+): Promise<PushResult> {
+  const empty: PushResult = {
+    applied: 0,
+    conflicts: 0,
+    rebased: 0,
+    rejected: [],
+    hasMore: false,
+    error: null,
+  };
   const entries = await getOutboxEntries(db);
   const batch = selectPushBatch(entries, PUSH_BATCH_SIZE);
   if (batch.length === 0) {
@@ -150,6 +317,7 @@ export async function pushOutbox(db: SQLiteDatabase, client: ApiClient): Promise
 
   let applied = 0;
   let conflicts = 0;
+  let rebased = 0;
   const rejected: RejectedMutation[] = [];
 
   // One transaction for the whole response: the row versions and the outbox removal commit
@@ -168,12 +336,20 @@ export async function pushOutbox(db: SQLiteDatabase, client: ApiClient): Promise
           await removeFromOutbox(tx, entry.id);
           applied += 1;
           break;
-        case 'conflict':
-          // Keep the user's mutation queued and show the server's copy; resolving is Phase 4.
-          await upsertWireRow(tx, entity, result.current);
-          await updateOutboxError(tx, entry.id, CONFLICT_MARKER, entry.retry_count);
-          conflicts += 1;
+        case 'conflict': {
+          const outcome = await settleConflict(tx, entity, entry, result.current, rebaseAttempts);
+          if (outcome === 'rebased') {
+            rebased += 1;
+          } else {
+            if (outcome === 'unresolved') {
+              // Unexpected shape or rebase budget spent: park the mutation, never drop it.
+              await upsertWireRow(tx, entity, result.current);
+              await updateOutboxError(tx, entry.id, CONFLICT_MARKER, entry.retry_count);
+            }
+            conflicts += 1;
+          }
           break;
+        }
         case 'rejected':
           await removeFromOutbox(tx, entry.id);
           rejected.push({ entity: entry.entity, entityId: entry.entity_id, code: result.code });
@@ -188,7 +364,7 @@ export async function pushOutbox(db: SQLiteDatabase, client: ApiClient): Promise
   emitDataChanged();
 
   const remaining = selectPushBatch(await getOutboxEntries(db), 1);
-  return { applied, conflicts, rejected, hasMore: remaining.length > 0, error: null };
+  return { applied, conflicts, rebased, rejected, hasMore: remaining.length > 0, error: null };
 }
 
 export async function pullChanges(db: SQLiteDatabase, client: ApiClient): Promise<PullResult> {
@@ -228,16 +404,18 @@ export async function pullChanges(db: SQLiteDatabase, client: ApiClient): Promis
 export async function runSync(db: SQLiteDatabase, client: ApiClient): Promise<SyncResult> {
   const total: SyncResult = { applied: 0, conflicts: 0, rejected: [], pulled: 0, error: null };
 
+  // Shared across rounds so the rebase cap is per entity per run, not per request.
+  const rebaseAttempts = new Map<string, number>();
   // Push first so our edits reach the server before we read its state back.
   for (let round = 0; round < MAX_PUSH_ROUNDS; round += 1) {
-    const push = await pushOutbox(db, client);
+    const push = await pushOutbox(db, client, rebaseAttempts);
     total.applied += push.applied;
     total.conflicts += push.conflicts;
     total.rejected.push(...push.rejected);
     if (push.error !== null) {
       return { ...total, error: push.error };
     }
-    const progressed = push.applied + push.conflicts + push.rejected.length > 0;
+    const progressed = push.applied + push.conflicts + push.rebased + push.rejected.length > 0;
     if (!push.hasMore || !progressed) {
       break;
     }

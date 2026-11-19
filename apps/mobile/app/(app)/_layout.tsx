@@ -15,6 +15,7 @@ export default function AppLayout() {
           <Stack.Screen name="trips" options={{ headerShown: false }} />
           <Stack.Screen name="profile" options={{ title: 'Profil' }} />
           <Stack.Screen name="dev/gallery" options={{ title: 'Component gallery' }} />
+          <Stack.Screen name="dev/sync-debug" options={{ title: 'Sync Debug' }} />
         </Stack>
       </SyncProvider>
     </DatabaseProvider>

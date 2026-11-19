@@ -1,0 +1,230 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import { useDb } from '@/features/data/DatabaseProvider';
+import { Banner, Button, PressableScale, Sheet, Text, useTheme } from '@/ui';
+
+import {
+  fieldLabel,
+  formatConflictValue,
+  getRecordTitle,
+  type ConflictGroup,
+} from './conflict-labels';
+import { RECORD_RESOLUTION_KEY, type Resolution } from './conflict-resolver';
+import { useSync } from './SyncProvider';
+
+const MAX_BODY_HEIGHT = 420;
+
+export type ConflictDetailSheetProps = {
+  visible: boolean;
+  onDismiss: () => void;
+  // Null while the sheet is closed; keeps the last group so the closing animation has content.
+  group: ConflictGroup | null;
+  // Called after a successful resolution so the host can go back to the list.
+  onResolved: () => void;
+};
+
+type OptionProps = {
+  heading: string;
+  value: string;
+  selected: boolean;
+  fieldName: string;
+  onPress: () => void;
+};
+
+function Option({ heading, value, selected, fieldName, onPress }: OptionProps) {
+  const theme = useTheme();
+  return (
+    <PressableScale
+      accessibilityRole="radio"
+      accessibilityLabel={`${fieldName}: ${heading}, ${value}`}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.option,
+        {
+          minHeight: theme.minTouchTarget,
+          padding: theme.space.md,
+          borderRadius: theme.radius.md,
+          borderColor: selected ? theme.color.accent : theme.color.border,
+          borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
+          backgroundColor: theme.color.surface,
+        },
+      ]}
+    >
+      <Text variant="labelMedium" tone={selected ? 'accent' : 'textMuted'}>
+        {heading}
+      </Text>
+      <Text variant="bodyLarge">{value}</Text>
+    </PressableScale>
+  );
+}
+
+function FieldConflictBody({
+  group,
+  choices,
+  onChoose,
+}: {
+  group: ConflictGroup;
+  choices: Record<string, Resolution>;
+  onChoose: (field: string, choice: Resolution) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <ScrollView style={styles.body} nestedScrollEnabled>
+      <View style={{ gap: theme.space.lg }}>
+        {group.conflicts.map((conflict) => {
+          const field = conflict.field_name;
+          if (field === null) return null;
+          const label = fieldLabel(field);
+          return (
+            <View
+              key={conflict.id}
+              accessibilityRole="radiogroup"
+              accessibilityLabel={label}
+              style={{ gap: theme.space.sm }}
+            >
+              <Text variant="titleMedium">{label}</Text>
+              <Option
+                heading="Benimki"
+                value={formatConflictValue(conflict.my_value)}
+                fieldName={label}
+                selected={choices[field] === 'mine'}
+                onPress={() => onChoose(field, 'mine')}
+              />
+              <Option
+                heading="Karşıdaki"
+                value={formatConflictValue(conflict.their_value)}
+                fieldName={label}
+                selected={choices[field] === 'theirs'}
+                onPress={() => onChoose(field, 'theirs')}
+              />
+            </View>
+          );
+        })}
+      </View>
+    </ScrollView>
+  );
+}
+
+export function ConflictDetailSheet({
+  visible,
+  onDismiss,
+  group,
+  onResolved,
+}: ConflictDetailSheetProps) {
+  const db = useDb();
+  const theme = useTheme();
+  const { resolveConflict } = useSync();
+  const [title, setTitle] = useState<string>('');
+  const [choices, setChoices] = useState<Record<string, Resolution>>({});
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const entity = group?.entity ?? null;
+  const entityId = group?.entityId ?? null;
+
+  useEffect(() => {
+    setChoices({});
+    setFailed(false);
+    setBusy(false);
+    if (entity === null || entityId === null) return;
+    let active = true;
+    void getRecordTitle(db, entity, entityId)
+      .then((value) => {
+        if (active) setTitle(value);
+      })
+      .catch(() => {
+        if (active) setTitle('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [db, entity, entityId]);
+
+  const submit = async (resolutions: Record<string, Resolution>): Promise<void> => {
+    if (group === null) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await resolveConflict(group.entity, group.entityId, resolutions);
+      onResolved();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recordConflict = group?.conflicts.find((c) => c.conflict_type !== 'field');
+  const fieldConflicts = group?.conflicts.filter((c) => c.conflict_type === 'field') ?? [];
+  const allChosen = fieldConflicts.every(
+    (c) => c.field_name !== null && choices[c.field_name] !== undefined,
+  );
+
+  let content: ReactNode = null;
+  if (group !== null && recordConflict !== undefined) {
+    const remoteDeleted = recordConflict.conflict_type === 'delete_vs_edit';
+    content = (
+      <>
+        <Text variant="bodyLarge">
+          {remoteDeleted
+            ? 'Bu kayıt başka cihazda silindi.'
+            : 'Bu kayıt başka cihazda düzenlendi, sen ise sildin.'}
+        </Text>
+        {remoteDeleted ? (
+          <Text variant="bodyMedium" tone="textMuted">
+            Geri yüklersen kayıt, düzenlemelerinle birlikte yeni bir kopya olarak eklenir.
+          </Text>
+        ) : null}
+        <View style={{ gap: theme.space.sm }}>
+          <Button
+            label={remoteDeleted ? 'Düzenlemelerimle geri yükle' : 'Yine de sil'}
+            variant={remoteDeleted ? 'primary' : 'secondary'}
+            loading={busy}
+            onPress={() => void submit({ [RECORD_RESOLUTION_KEY]: 'mine' })}
+          />
+          <Button
+            label={remoteDeleted ? 'Silmeyi kabul et' : 'Güncel hali koru'}
+            variant="secondary"
+            disabled={busy}
+            onPress={() => void submit({ [RECORD_RESOLUTION_KEY]: 'theirs' })}
+          />
+        </View>
+      </>
+    );
+  } else if (group !== null) {
+    content = (
+      <>
+        <FieldConflictBody
+          group={group}
+          choices={choices}
+          onChoose={(field, choice) => setChoices((prev) => ({ ...prev, [field]: choice }))}
+        />
+        <Button
+          label="Çöz"
+          loading={busy}
+          disabled={!allChosen}
+          accessibilityHint={allChosen ? undefined : 'Önce her alan için bir seçim yap'}
+          onPress={() => void submit(choices)}
+        />
+      </>
+    );
+  }
+
+  return (
+    <Sheet visible={visible} onDismiss={onDismiss} title={title === '' ? 'Çakışma' : title}>
+      {failed ? <Banner variant="error" message="Çakışma çözülemedi. Tekrar dene." /> : null}
+      {content}
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: {
+    maxHeight: MAX_BODY_HEIGHT,
+  },
+  option: {
+    gap: 2,
+  },
+});

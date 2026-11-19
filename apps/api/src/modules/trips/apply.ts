@@ -2,6 +2,7 @@ import {
   DestinationCreatePatch,
   DestinationUpdatePatch,
   ErrorCode,
+  SYNC_ENTITIES_PUSH_ORDER,
   TripCreatePatch,
   TripDayCreatePatch,
   TripDayUpdatePatch,
@@ -420,23 +421,46 @@ const tripDaySpec: EntitySpec<TripDayRow, TripDayCreatePatch, TripDayUpdatePatch
 
 // ---- public API ------------------------------------------------------------------------
 
+// ---- applier registry ------------------------------------------------------------------
+
+// One applier per registered sync entity: how to apply a mutation and how to read its changes
+// for pull. Typed as Record<SyncEntity, ...> so a new registry entry without an applier fails
+// to compile.
+export interface EntityApplier {
+  readonly entity: SyncEntity;
+  apply(ctx: ApplyContext, mutation: Mutation): Promise<MutationResult>;
+  listChanges(db: Db, userId: string, cursor: number, limit: number): Promise<SyncChange[]>;
+}
+
+function makeApplier<Row extends SyncRowBase, C, U>(
+  entity: SyncEntity,
+  spec: EntitySpec<Row, C, U>,
+  listRows: (db: Db, userId: string, cursor: number, limit: number) => Promise<Row[]>,
+): EntityApplier {
+  return {
+    entity,
+    apply: (ctx, mutation) => runMutation(spec, ctx, mutation),
+    async listChanges(db, userId, cursor, limit) {
+      const rows = await listRows(db, userId, cursor, limit);
+      return rows.map((row) => ({ entity, row: spec.toWire(row), serverSeq: row.serverSeq }));
+    },
+  };
+}
+
+export const ENTITY_APPLIERS: Record<SyncEntity, EntityApplier> = {
+  trips: makeApplier('trips', tripSpec, repo.listTripChangesSince),
+  destinations: makeApplier('destinations', destinationSpec, repo.listDestinationChangesSince),
+  trip_days: makeApplier('trip_days', tripDaySpec, repo.listDayChangesSince),
+};
+
+// ---- public API ------------------------------------------------------------------------
+
 export async function applyMutation(
   ctx: ApplyContext,
   mutation: Mutation,
 ): Promise<MutationResult> {
   try {
-    switch (mutation.entity) {
-      case 'trips':
-        return await runMutation(tripSpec, ctx, mutation);
-      case 'destinations':
-        return await runMutation(destinationSpec, ctx, mutation);
-      case 'trip_days':
-        return await runMutation(tripDaySpec, ctx, mutation);
-      default: {
-        const never: never = mutation.entity;
-        return never;
-      }
-    }
+    return await ENTITY_APPLIERS[mutation.entity].apply(ctx, mutation);
   } catch (error) {
     if (error instanceof MutationRejected) {
       return { status: 'rejected', code: error.code, message: error.message };
@@ -445,7 +469,7 @@ export async function applyMutation(
   }
 }
 
-// Returns up to `limit` rows across all three tables with server_seq > cursor, ordered by
+// Returns up to `limit` rows across all registered entities with server_seq > cursor, ordered by
 // server_seq. Per-user seqs come from one counter, so they are unique across tables.
 export async function listChangesSince(
   db: Db,
@@ -453,21 +477,13 @@ export async function listChangesSince(
   cursor: number,
   limit: number,
 ): Promise<SyncChange[]> {
-  const [tripRows, destinationRows, dayRows] = await Promise.all([
-    repo.listTripChangesSince(db, userId, cursor, limit),
-    repo.listDestinationChangesSince(db, userId, cursor, limit),
-    repo.listDayChangesSince(db, userId, cursor, limit),
-  ]);
-  const changes: SyncChange[] = [
-    ...tripRows.map((row) => toChange('trips', tripToWire(row), row.serverSeq)),
-    ...destinationRows.map((row) =>
-      toChange('destinations', destinationToWire(row), row.serverSeq),
+  const perEntity = await Promise.all(
+    SYNC_ENTITIES_PUSH_ORDER.map((entity) =>
+      ENTITY_APPLIERS[entity].listChanges(db, userId, cursor, limit),
     ),
-    ...dayRows.map((row) => toChange('trip_days', tripDayToWire(row), row.serverSeq)),
-  ];
-  return changes.sort((a, b) => a.serverSeq - b.serverSeq).slice(0, limit);
-}
-
-function toChange(entity: SyncEntity, row: Wire, serverSeq: number): SyncChange {
-  return { entity, row, serverSeq };
+  );
+  return perEntity
+    .flat()
+    .sort((a, b) => a.serverSeq - b.serverSeq)
+    .slice(0, limit);
 }

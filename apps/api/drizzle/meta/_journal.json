@@ -15,6 +15,13 @@
       "when": 1794495561742,
       "tag": "0001_fat_chronomancer",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795006895856,
+      "tag": "0002_skinny_thunderbird",
+      "breakpoints": true
     }
   ]
 }

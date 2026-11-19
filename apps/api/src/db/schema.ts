@@ -83,6 +83,10 @@ export const userSyncState = pgTable('user_sync_state', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Tombstone retention (ADR 0009): soft-deleted rows are kept for 90 days so every device can pull
+// the delete, then purged. The partial `deleted_at IS NOT NULL` indexes on each syncable table
+// keep that purge query cheap without bloating the index with live rows. The purge job itself
+// is not implemented yet.
 export const trips = pgTable(
   'trips',
   {
@@ -104,6 +108,9 @@ export const trips = pgTable(
   (t) => [
     index('trips_user_id_idx').on(t.userId),
     index('trips_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('trips_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
     index('trips_user_id_end_date_idx')
       .on(t.userId, t.endDate)
       .where(sql`${t.deletedAt} IS NULL`),
@@ -140,6 +147,9 @@ export const destinations = pgTable(
     index('destinations_user_id_idx').on(t.userId),
     index('destinations_trip_id_idx').on(t.tripId),
     index('destinations_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('destinations_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
     index('destinations_trip_id_sort_key_idx')
       .on(t.tripId, t.sortKey)
       .where(sql`${t.deletedAt} IS NULL`),
@@ -176,6 +186,9 @@ export const tripDays = pgTable(
     index('trip_days_user_id_idx').on(t.userId),
     index('trip_days_trip_id_idx').on(t.tripId),
     index('trip_days_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('trip_days_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
     index('trip_days_destination_id_idx').on(t.destinationId),
   ],
 );

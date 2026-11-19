@@ -1,11 +1,17 @@
 import { Alert, Platform } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Bug } from 'lucide-react-native';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import { usePendingChanges } from '@/features/auth/usePendingChanges';
-import { Banner, Button, Card, Screen, Skeleton, Text, useTheme } from '@/ui';
+import { useDb } from '@/features/data/DatabaseProvider';
+import { getOutboxCount } from '@/features/trips/outbox-repository';
+import { Banner, Button, Card, ListRow, Screen, Skeleton, Text, useTheme } from '@/ui';
 
 export default function ProfileScreen() {
   const auth = useAuth();
+  const db = useDb();
+  const router = useRouter();
   const theme = useTheme();
   const pending = usePendingChanges();
 
@@ -23,22 +29,31 @@ export default function ProfileScreen() {
 
   const { user, logout } = auth;
 
-  const confirmLogout = (): void => {
-    if (!pending.hasPending) {
+  // Logging out never touches the outbox: unsent edits stay on the device until the next sign-in.
+  const confirmLogout = async (): Promise<void> => {
+    // Read SQLite directly rather than the cached context count, which can lag a just-made edit.
+    let count = pending.count;
+    try {
+      count = await getOutboxCount(db);
+    } catch {
+      // Fall back to the cached count; a failed read must not block logging out.
+    }
+    if (count === 0) {
       void logout();
       return;
     }
-    const message = `${pending.count} change${pending.count === 1 ? '' : 's'} have not synced yet and will be lost if you log out.`;
+    const title = 'Eşitlenmemiş değişiklikler var';
+    const message = `${count} değişiklik henüz sunucuya gönderilmedi. Çıkış yaparsan bu cihazda kalır ama giriş yapana kadar eşitlenmez.`;
     if (Platform.OS === 'web') {
       // Alert.alert has no button support on web.
-      if (window.confirm(message)) {
+      if (window.confirm(`${title}\n\n${message}`)) {
         void logout();
       }
       return;
     }
-    Alert.alert('Log out with unsynced changes?', message, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out anyway', style: 'destructive', onPress: () => void logout() },
+    Alert.alert(title, message, [
+      { text: 'Vazgeç', style: 'cancel' },
+      { text: 'Yine de çık', style: 'destructive', onPress: () => void logout() },
     ]);
   };
 
@@ -59,7 +74,16 @@ export default function ProfileScreen() {
         </Text>
         <Text variant="bodyLarge">{user.email}</Text>
       </Card>
-      <Button label="Log out" variant="secondary" onPress={confirmLogout} />
+      {__DEV__ ? (
+        <ListRow
+          title="Sync Debug"
+          subtitle="Outbox, cursor ve eşitleme durumu"
+          icon={Bug}
+          onPress={() => router.push('/dev/sync-debug')}
+          accessibilityHint="Geliştirici eşitleme ekranını açar"
+        />
+      ) : null}
+      <Button label="Çıkış yap" variant="secondary" onPress={() => void confirmLogout()} />
     </Screen>
   );
 }

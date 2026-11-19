@@ -21,7 +21,7 @@ import type { z } from 'zod';
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
 
-import { addToOutbox } from './outbox-repository';
+import { coalesceOutboxEntry } from './outbox-repository';
 import {
   getDaysByTripId,
   getDestinationById,
@@ -73,7 +73,7 @@ interface QueuedMutation {
 }
 
 function enqueue(tx: SQLiteDatabase, mutation: QueuedMutation): Promise<void> {
-  return addToOutbox(tx, {
+  return coalesceOutboxEntry(tx, {
     id: randomUUID(),
     mutation_id: randomUUID(),
     entity: mutation.entity,
