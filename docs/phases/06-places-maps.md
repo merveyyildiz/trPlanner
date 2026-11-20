@@ -1,6 +1,8 @@
 # Phase 6 — Places & daily map
 
-**Prerequisites:** Phase 5 complete.
+**Prerequisites:** Phase 5 complete. (Order changed 2026-11-20 by user decision: this phase now runs
+after Phase 8. Also in scope when it runs: link a meal (Phase 7) to a place, and add `place` as a
+notes level. Planning is already done: ADRs 0014/0015 and `docs/design/screens/day-map.md`.)
 **Agents:** architect (provider ADR), product-ux, backend-engineer (search proxy), mobile-engineer, qa-engineer, reviewer.
 **Skills:** maps, travel-domain, api-design, mobile-ui-craft.
 
