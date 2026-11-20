@@ -1,7 +1,10 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { SyncChange, SyncEntity } from '@trplanner/shared';
 
+import { SYNC_COLUMNS, upsertSql, valuesOf } from '@/features/data/sql';
 import { runInTransaction } from '@/features/data/write-queue';
+import { upsertItem } from '@/features/itinerary/repository';
+import { ItineraryItemRowSchema } from '@/features/itinerary/types';
 
 import { hasPendingOutboxForEntity } from './outbox-repository';
 import {
@@ -9,13 +12,11 @@ import {
   TripDayRowSchema,
   TripRowSchema,
   type Destination,
-  type Item,
   type Trip,
   type TripDay,
 } from './trip-types';
 
 // Column lists are fixed allowlists: identifiers are never built from external input.
-const SYNC_COLUMNS = ['version', 'server_seq', 'created_at', 'updated_at', 'deleted_at'] as const;
 const TRIP_COLUMNS = [
   'name',
   'start_date',
@@ -42,45 +43,9 @@ const TRIP_DAY_COLUMNS = [
   'destination_id',
   ...SYNC_COLUMNS,
 ] as const;
-const ITEM_COLUMNS = [
-  'trip_id',
-  'day_id',
-  'kind',
-  'title',
-  'description',
-  'start_time',
-  'end_time',
-  'duration_minutes',
-  'cost_amount',
-  'cost_currency',
-  'location_name',
-  'lat',
-  'lng',
-  'tags',
-  'sort_key',
-  ...SYNC_COLUMNS,
-] as const;
-
-type SqlValue = string | number | null;
-
-function upsertSql(table: string, columns: readonly string[]): string {
-  const all = ['id', ...columns];
-  const placeholders = all.map(() => '?').join(', ');
-  const updates = columns.map((column) => `${column} = excluded.${column}`).join(', ');
-  // ON CONFLICT DO UPDATE instead of INSERT OR REPLACE: REPLACE deletes the row first, which
-  // trips the foreign keys of children that still point at it.
-  return `INSERT INTO ${table} (${all.join(', ')}) VALUES (${placeholders})
-          ON CONFLICT(id) DO UPDATE SET ${updates}`;
-}
-
 const UPSERT_TRIP = upsertSql('trips', TRIP_COLUMNS);
 const UPSERT_DESTINATION = upsertSql('destinations', DESTINATION_COLUMNS);
 const UPSERT_TRIP_DAY = upsertSql('trip_days', TRIP_DAY_COLUMNS);
-const UPSERT_ITEM = upsertSql('items', ITEM_COLUMNS);
-
-function valuesOf(row: Record<string, SqlValue>, columns: readonly string[]): SqlValue[] {
-  return ['id', ...columns].map((column) => row[column] ?? null);
-}
 
 // ---- reads (live rows only) -------------------------------------------------------------
 
@@ -134,30 +99,13 @@ export async function getDestinationCounts(db: SQLiteDatabase): Promise<Record<s
   return Object.fromEntries(rows.map((row) => [row.trip_id, row.count]));
 }
 
-export function getItemsByDayId(db: SQLiteDatabase, dayId: string): Promise<Item[]> {
-  return db.getAllAsync<Item>(
-    'SELECT * FROM items WHERE day_id = ? AND deleted_at IS NULL ORDER BY sort_key ASC',
-    dayId,
-  );
-}
-
-export function getItemById(db: SQLiteDatabase, id: string): Promise<Item | null> {
-  return db.getFirstAsync<Item>('SELECT * FROM items WHERE id = ? AND deleted_at IS NULL', id);
-}
-
-export function getItemsByTripId(db: SQLiteDatabase, tripId: string): Promise<Item[]> {
-  return db.getAllAsync<Item>(
-    'SELECT * FROM items WHERE trip_id = ? AND deleted_at IS NULL ORDER BY sort_key ASC',
-    tripId,
-  );
-}
-
 export async function getMaxServerSeq(db: SQLiteDatabase): Promise<number> {
   const row = await db.getFirstAsync<{ max_seq: number | null }>(
     `SELECT MAX(seq) AS max_seq FROM (
        SELECT MAX(server_seq) AS seq FROM trips
        UNION ALL SELECT MAX(server_seq) FROM destinations
        UNION ALL SELECT MAX(server_seq) FROM trip_days
+       UNION ALL SELECT MAX(server_seq) FROM itinerary_items
      )`,
   );
   return row?.max_seq ?? 0;
@@ -177,19 +125,6 @@ export async function upsertTripDay(db: SQLiteDatabase, day: TripDay): Promise<v
   await db.runAsync(UPSERT_TRIP_DAY, valuesOf(day, TRIP_DAY_COLUMNS));
 }
 
-export async function upsertItem(db: SQLiteDatabase, item: Item): Promise<void> {
-  await db.runAsync(UPSERT_ITEM, valuesOf(item, ITEM_COLUMNS));
-}
-
-export async function softDeleteItem(db: SQLiteDatabase, id: string, now: string): Promise<void> {
-  await db.runAsync(
-    'UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
-    now,
-    now,
-    id,
-  );
-}
-
 export async function softDeleteTrip(db: SQLiteDatabase, id: string, now: string): Promise<void> {
   await db.runAsync(
     'UPDATE trips SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
@@ -205,6 +140,12 @@ export async function softDeleteTrip(db: SQLiteDatabase, id: string, now: string
   );
   await db.runAsync(
     'UPDATE trip_days SET deleted_at = ?, updated_at = ? WHERE trip_id = ? AND deleted_at IS NULL',
+    now,
+    now,
+    id,
+  );
+  await db.runAsync(
+    'UPDATE itinerary_items SET deleted_at = ?, updated_at = ? WHERE trip_id = ? AND deleted_at IS NULL',
     now,
     now,
     id,
@@ -241,6 +182,7 @@ const ENTITY_TABLE: Record<SyncEntity, string> = {
   trips: 'trips',
   destinations: 'destinations',
   trip_days: 'trip_days',
+  itinerary_items: 'itinerary_items',
 };
 
 /** Records the server's version and cursor position for a row after an accepted mutation. */
@@ -272,6 +214,8 @@ export async function upsertWireRow(
       return upsertDestination(db, DestinationRowSchema.parse(row));
     case 'trip_days':
       return upsertTripDay(db, TripDayRowSchema.parse(row));
+    case 'itinerary_items':
+      return upsertItem(db, ItineraryItemRowSchema.parse(row));
     default: {
       const unreachable: never = entity;
       return unreachable;

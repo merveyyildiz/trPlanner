@@ -28,6 +28,7 @@ import { getCursor, setCursor, setLastSyncAt } from '@/features/trips/sync-meta-
 import { CONFLICT_MARKER, type ConflictType, type OutboxEntry } from '@/features/trips/trip-types';
 
 import { insertConflict } from './conflict-repository';
+import { withPairedFields } from './paired-fields';
 
 type ApiClient = typeof ApiClientInstance;
 
@@ -173,12 +174,10 @@ async function settleConflict(
   const mine: Record<string, unknown> = localDeleted
     ? { deleted_at: entry.created_at }
     : { ...base, ...patch };
-  const { merged, contestedFields, isDeleteConflict } = threeWayMerge(
-    base,
-    mine,
-    theirs,
-    AUTO_RESOLVE_FIELDS,
-  );
+  const merge = threeWayMerge(base, mine, theirs, AUTO_RESOLVE_FIELDS);
+  const { merged, isDeleteConflict } = merge;
+  // A contested half-pair contests the whole pair, so both halves are asked about together.
+  const contestedFields = withPairedFields(entry.entity, merge.contestedFields, Object.keys(patch));
   const now = new Date().toISOString();
 
   // Fields of my patch the server never touched (or equals already) merge cleanly. Only those
@@ -189,6 +188,17 @@ async function settleConflict(
     for (const field of Object.keys(patch)) {
       if (contestedFields.includes(field)) continue;
       if (sameValue(merged[field], patch[field]) && !sameValue(theirs[field], patch[field])) {
+        keptPatch[field] = patch[field];
+        keptSnapshot[field] = theirs[field] ?? null;
+      }
+    }
+    // Pairs go out whole (the server rejects half a pair), even if one half equals the server.
+    for (const field of withPairedFields(
+      entry.entity,
+      Object.keys(keptPatch),
+      Object.keys(patch),
+    )) {
+      if (!contestedFields.includes(field) && !(field in keptPatch)) {
         keptPatch[field] = patch[field];
         keptSnapshot[field] = theirs[field] ?? null;
       }

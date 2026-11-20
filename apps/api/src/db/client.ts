@@ -2,9 +2,18 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 
 function getConnectionString(): string {
-  return (
-    process.env['DATABASE_URL'] ?? 'postgres://trplanner:trplanner_dev@localhost:5432/trplanner'
-  );
+  const url =
+    process.env['DATABASE_URL'] ?? 'postgres://trplanner:trplanner_dev@localhost:5432/trplanner';
+  if (process.env['NODE_ENV'] === 'test') {
+    // Test runs wipe tables; refuse to connect to anything but a *_test database.
+    const name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
+    if (!name.endsWith('_test')) {
+      throw new Error(
+        `Refusing to connect to database "${name}" in test mode: its name must end with "_test".`,
+      );
+    }
+  }
+  return url;
 }
 
 let queryClient: Sql | undefined;

@@ -22,7 +22,12 @@ export function isLocalDateTime(value: string): value is LocalDateTime {
   return LOCAL_DATETIME_RE.test(value);
 }
 
+// Intl accepts raw UTC offsets ("+03:00", "-05", "UTC+3"), which are not zones (AGENTS rule 5).
+// Legacy tzdb names such as CET, EST, GMT are real entries that older data may hold, so they pass.
+const OFFSET_RE = /^(?:UTC|GMT)?[+-]\d{1,2}(?::?\d{2})?$/i;
+
 export function isIanaZone(value: string): value is IanaZone {
+  if (value.length === 0 || OFFSET_RE.test(value)) return false;
   try {
     Intl.DateTimeFormat(undefined, { timeZone: value });
     return true;

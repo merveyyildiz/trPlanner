@@ -6,7 +6,7 @@ import {
 } from '@trplanner/shared';
 import { getDb } from '../../db/client.js';
 import type { Db } from '../../db/types.js';
-import { applyMutation, listChangesSince } from '../trips/service.js';
+import { applyMutation, listChangesSince } from './apply.js';
 import * as repo from './repository.js';
 
 // One transaction per mutation: a bad mutation cannot block the rest of the batch, and anything

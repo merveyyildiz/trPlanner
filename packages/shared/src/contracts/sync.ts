@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ItineraryItemCreatePatch, ItineraryItemUpdatePatch } from './itinerary-items.js';
 import {
   DestinationCreatePatch,
   DestinationUpdatePatch,
@@ -47,6 +48,13 @@ export const SYNC_ENTITY_REGISTRY = {
     createSchema: TripDayCreatePatch,
     updateSchema: TripDayUpdatePatch,
   },
+  itinerary_items: {
+    entity: 'itinerary_items',
+    tableName: 'itinerary_items',
+    parent: 'trip_days',
+    createSchema: ItineraryItemCreatePatch,
+    updateSchema: ItineraryItemUpdatePatch,
+  },
 } as const satisfies Record<string, SyncEntityMeta>;
 
 export type SyncEntity = keyof typeof SYNC_ENTITY_REGISTRY;
@@ -59,7 +67,7 @@ export function getSyncEntityMeta(entity: SyncEntity): SyncEntityMeta {
   return SYNC_ENTITY_REGISTRY[entity];
 }
 
-/** Entities ordered so every parent precedes its children (trips, destinations, trip_days). */
+/** Entities ordered so every parent precedes its children (trips, destinations, trip_days, itinerary_items). */
 export const SYNC_ENTITIES_PUSH_ORDER: readonly SyncEntity[] = (() => {
   const ordered: SyncEntity[] = [];
   const visit = (name: SyncEntity): void => {

@@ -7,6 +7,7 @@ export default function DaysLayout() {
   return (
     <Stack screenOptions={{ ...options, headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="ideas" />
       <Stack.Screen name="[dayId]" />
     </Stack>
   );

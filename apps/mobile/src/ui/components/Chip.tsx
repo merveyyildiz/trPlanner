@@ -31,7 +31,7 @@ export function kindIcon(kind: ItemKind): LucideIcon {
       return Utensils;
     case 'transport':
       return Plane;
-    case 'stay':
+    case 'stay_event':
       return Bed;
     case 'place':
       return MapPin;

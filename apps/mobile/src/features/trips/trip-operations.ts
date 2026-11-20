@@ -13,15 +13,18 @@ import {
   sortKeyAfter,
   type IanaZone,
   type IsoDate,
-  type MutationOp,
-  type SyncEntity,
 } from '@trplanner/shared';
-import type { z } from 'zod';
 
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
+import {
+  getIdeasByTripId,
+  getItemsByDayId,
+  getItemsByTripId,
+  upsertItem,
+} from '@/features/itinerary/repository';
 
-import { coalesceOutboxEntry } from './outbox-repository';
+import { diffFields, enqueue, parseOrThrow, ValidationError } from './mutation-helpers';
 import {
   getDaysByTripId,
   getDestinationById,
@@ -36,75 +39,19 @@ import {
 } from './trip-repository';
 import type { Destination, Trip, TripDay } from './trip-types';
 
+export { ValidationError };
+
 // Every operation is one SQLite transaction: row change + outbox entry commit together or not at
 // all, so an app kill can never leave an edit that will not sync (or a sync entry without an edit).
 
 // Guards against a typo such as year 2062 queueing thousands of day rows on the device.
 export const MAX_TRIP_DAYS = 366;
 
-export class ValidationError extends Error {}
-
-function parseOrThrow<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new ValidationError(
-      issue === undefined ? 'Invalid input' : `${issue.path.join('.')}: ${issue.message}`,
-    );
-  }
-  return parsed.data;
-}
-
 function assertDateOrder(start: string | null, end: string | null): void {
   // ISO dates compare correctly as strings.
   if (start !== null && end !== null && end < start) {
     throw new ValidationError('end_date must be on or after start_date');
   }
-}
-
-interface QueuedMutation {
-  entity: SyncEntity;
-  entityId: string;
-  op: MutationOp;
-  patch: Record<string, unknown>;
-  baseVersion: number;
-  baseSnapshot: Record<string, unknown>;
-  now: string;
-}
-
-function enqueue(tx: SQLiteDatabase, mutation: QueuedMutation): Promise<void> {
-  return coalesceOutboxEntry(tx, {
-    id: randomUUID(),
-    mutation_id: randomUUID(),
-    entity: mutation.entity,
-    entity_id: mutation.entityId,
-    op: mutation.op,
-    patch: JSON.stringify(mutation.patch),
-    base_version: mutation.baseVersion,
-    base_snapshot: JSON.stringify(mutation.baseSnapshot),
-    created_at: mutation.now,
-  });
-}
-
-// Only fields that really change go into the patch, and the snapshot records their old values
-// (the "base" side of a later 3-way merge).
-function diffFields<Row extends object>(
-  current: Row,
-  patch: Partial<Record<keyof Row, unknown>>,
-): { changed: Record<string, unknown>; snapshot: Record<string, unknown> } {
-  const changed: Record<string, unknown> = {};
-  const snapshot: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) {
-      continue;
-    }
-    const before = (current as Record<string, unknown>)[key];
-    if (before !== value) {
-      changed[key] = value;
-      snapshot[key] = before;
-    }
-  }
-  return { changed, snapshot };
 }
 
 // ---- trips ------------------------------------------------------------------------------
@@ -115,6 +62,14 @@ export interface CreateTripInput {
   endDate?: string | null;
   primaryTimezone: string;
   coverUrl?: string | null;
+  // The destination city picked in the form (ADR 0013); becomes the trip's first destination.
+  destination?: DestinationInput;
+}
+
+export interface DestinationInput {
+  name: string;
+  countryCode: string | null;
+  timezone: string;
 }
 
 function dayCount(start: IsoDate, end: IsoDate, timezone: IanaZone): number {
@@ -159,6 +114,109 @@ async function createDayRow(
     baseSnapshot: {},
     now,
   });
+}
+
+// Rule 3d (ADR 0012): items of a removed day are not deleted; they move to Fikirler with their
+// times kept, in the same transaction as the day tombstone. They get fresh keys at the end of the
+// ideas list so that ideas keep a well-defined order.
+async function moveDayItemsToIdeas(
+  tx: SQLiteDatabase,
+  tripId: string,
+  dayId: string,
+  now: string,
+): Promise<void> {
+  const items = await getItemsByDayId(tx, dayId);
+  if (items.length === 0) {
+    return;
+  }
+  let lastKey = (await getIdeasByTripId(tx, tripId)).at(-1)?.sort_key ?? null;
+  for (const item of items) {
+    const sortKey = sortKeyAfter(lastKey);
+    lastKey = sortKey;
+    await upsertItem(tx, { ...item, day_id: null, sort_key: sortKey, updated_at: now });
+    await enqueue(tx, {
+      entity: 'itinerary_items',
+      entityId: item.id,
+      op: 'update',
+      patch: { day_id: null, sort_key: sortKey },
+      baseVersion: item.version,
+      baseSnapshot: { day_id: dayId, sort_key: item.sort_key },
+      now,
+    });
+  }
+}
+
+async function insertDestination(
+  tx: SQLiteDatabase,
+  tripId: string,
+  input: DestinationInput,
+  now: string,
+): Promise<string> {
+  const siblings = await getDestinationsByTripId(tx, tripId);
+  const patch = parseOrThrow(DestinationCreatePatch, {
+    trip_id: tripId,
+    name: input.name,
+    country_code: input.countryCode,
+    timezone: input.timezone,
+    lat: null,
+    lng: null,
+    sort_key: sortKeyAfter(siblings.at(-1)?.sort_key ?? null),
+  });
+  const id = randomUUID();
+  const row: Destination = {
+    id,
+    ...patch,
+    version: 0,
+    server_seq: 0,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  };
+  await upsertDestination(tx, row);
+  await enqueue(tx, {
+    entity: 'destinations',
+    entityId: id,
+    op: 'create',
+    patch,
+    baseVersion: 0,
+    baseSnapshot: {},
+    now,
+  });
+  return id;
+}
+
+/** Points the trip's first destination at the chosen city; creates it for older trips without one. */
+async function syncFirstDestination(
+  tx: SQLiteDatabase,
+  tripId: string,
+  input: DestinationInput,
+  now: string,
+): Promise<boolean> {
+  const [first] = await getDestinationsByTripId(tx, tripId);
+  if (first === undefined) {
+    await insertDestination(tx, tripId, input, now);
+    return true;
+  }
+  const patch = parseOrThrow(DestinationUpdatePatch, {
+    name: input.name,
+    country_code: input.countryCode,
+    timezone: input.timezone,
+  });
+  const { changed, snapshot } = diffFields(first, patch);
+  if (Object.keys(changed).length === 0) {
+    return false;
+  }
+  await upsertDestination(tx, { ...first, ...changed, updated_at: now });
+  await enqueue(tx, {
+    entity: 'destinations',
+    entityId: first.id,
+    op: 'update',
+    patch: changed,
+    baseVersion: first.version,
+    baseSnapshot: snapshot,
+    now,
+  });
+  return true;
 }
 
 export async function createTrip(db: SQLiteDatabase, input: CreateTripInput): Promise<string> {
@@ -213,6 +271,9 @@ export async function createTrip(db: SQLiteDatabase, input: CreateTripInput): Pr
       baseSnapshot: {},
       now,
     });
+    if (input.destination !== undefined) {
+      await insertDestination(tx, id, input.destination, now);
+    }
     for (const day of dates) {
       await createDayRow(tx, id, day.date, day.timezone, now);
     }
@@ -227,6 +288,8 @@ export interface UpdateTripPatch {
   endDate?: string | null;
   primaryTimezone?: string;
   coverUrl?: string | null;
+  // Changing the city updates the first destination too. Existing days keep their timezones.
+  destination?: DestinationInput;
 }
 
 export async function updateTrip(
@@ -249,8 +312,12 @@ export async function updateTrip(
       throw new ValidationError('Trip not found');
     }
     const { changed, snapshot } = diffFields(current, patch);
+    const destinationChanged =
+      input.destination === undefined
+        ? false
+        : await syncFirstDestination(tx, id, input.destination, now);
     if (Object.keys(changed).length === 0) {
-      return false;
+      return destinationChanged;
     }
     const next: Trip = { ...current, ...changed, updated_at: now };
     assertDateOrder(next.start_date, next.end_date);
@@ -294,6 +361,7 @@ export async function updateTrip(
       }
       const removeSet = new Set<string>(daysToRemove);
       for (const day of existing.filter((d) => removeSet.has(d.date))) {
+        await moveDayItemsToIdeas(tx, id, day.id, now);
         await softDeleteTripDay(tx, day.id, now);
         await enqueue(tx, {
           entity: 'trip_days',
@@ -322,8 +390,20 @@ export async function deleteTrip(db: SQLiteDatabase, id: string): Promise<void> 
     }
     const destinations = await getDestinationsByTripId(tx, id);
     const days = await getDaysByTripId(tx, id);
+    const items = await getItemsByTripId(tx, id);
     await softDeleteTrip(tx, id, now);
     // Children first, trip last; the server also cascades, and re-deleting a tombstone is a no-op.
+    for (const item of items) {
+      await enqueue(tx, {
+        entity: 'itinerary_items',
+        entityId: item.id,
+        op: 'delete',
+        patch: {},
+        baseVersion: item.version,
+        baseSnapshot: {},
+        now,
+      });
+    }
     for (const day of days) {
       await enqueue(tx, {
         entity: 'trip_days',

@@ -1,5 +1,20 @@
 export { generateDays, computeDayChanges } from './days.js';
 export type { DaySpec, DayChanges } from './days.js';
-export { sortKeyAfter } from './sort-key.js';
+export { sortKeyAfter, sortKeyBetween } from './sort-key.js';
+export {
+  effectiveEnd,
+  findGaps,
+  findOverlaps,
+  fromMinorUnits,
+  currencyFractionDigits,
+  isOutOfOrder,
+  moveItemTimes,
+  placementKeyForTimed,
+  startMs,
+  toMinorUnits,
+} from './itinerary.js';
+export type { Gap, ItemTimes, MoveTarget, MovedTimes, TimelineItem } from './itinerary.js';
+export { CITIES, findCityById, foldSearchText, searchCities } from './cities.js';
+export type { City } from './cities.js';
 export { tripStatus, todayIn } from './trip-status.js';
 export type { TripStatus } from './trip-status.js';

@@ -556,7 +556,7 @@ describe('POST /v1/sync/push', () => {
 
     it('returns 400 for an unknown entity, op or malformed ids', async () => {
       for (const bad of [
-        { ...createTrip(), entity: 'itinerary_items' },
+        { ...createTrip(), entity: 'unknown_entity' },
         { ...createTrip(), op: 'upsert' },
         { ...createTrip(), entityId: 'not-a-uuid' },
         { ...createTrip(), mutationId: 'nope' },

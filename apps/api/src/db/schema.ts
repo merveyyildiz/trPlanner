@@ -193,6 +193,92 @@ export const tripDays = pgTable(
   ],
 );
 
+// ADR 0012. day_id NULL = idea (unscheduled). Wall-clock times are local text + IANA zone; the
+// cross-zone "end not before start" rule lives in the shared Zod refinement and the applier.
+export const itineraryItems = pgTable(
+  'itinerary_items',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id),
+    dayId: uuid('day_id').references(() => tripDays.id),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    description: text('description'),
+    startLocal: text('start_local'),
+    startTz: text('start_tz'),
+    endLocal: text('end_local'),
+    endTz: text('end_tz'),
+    durationMinutes: integer('duration_minutes'),
+    locationText: text('location_text'),
+    costMinor: bigint('cost_minor', { mode: 'number' }),
+    costCurrency: char('cost_currency', { length: 3 }),
+    bookingRef: text('booking_ref'),
+    bookingUrl: text('booking_url'),
+    sortKey: text('sort_key').notNull(),
+    version: integer('version').notNull().default(1),
+    serverSeq: bigint('server_seq', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('itinerary_items_user_id_idx').on(t.userId),
+    index('itinerary_items_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('itinerary_items_trip_id_idx').on(t.tripId),
+    index('itinerary_items_day_id_idx').on(t.dayId),
+    index('itinerary_items_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
+    index('itinerary_items_day_id_sort_key_idx')
+      .on(t.dayId, t.sortKey)
+      .where(sql`${t.deletedAt} IS NULL`),
+    index('itinerary_items_ideas_idx')
+      .on(t.tripId, t.sortKey)
+      .where(sql`${t.dayId} IS NULL AND ${t.deletedAt} IS NULL`),
+    check(
+      'itinerary_items_kind_check',
+      sql`${t.kind} IN ('activity', 'note', 'place', 'meal', 'transport', 'stay_event')`,
+    ),
+    check('itinerary_items_title_length_check', sql`char_length(${t.title}) BETWEEN 1 AND 200`),
+    check('itinerary_items_description_length_check', sql`char_length(${t.description}) <= 5000`),
+    check(
+      'itinerary_items_start_local_format_check',
+      sql`${t.startLocal} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$'`,
+    ),
+    check(
+      'itinerary_items_end_local_format_check',
+      sql`${t.endLocal} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$'`,
+    ),
+    check(
+      'itinerary_items_start_pair_check',
+      sql`(${t.startLocal} IS NULL) = (${t.startTz} IS NULL)`,
+    ),
+    check('itinerary_items_end_pair_check', sql`(${t.endLocal} IS NULL) = (${t.endTz} IS NULL)`),
+    check(
+      'itinerary_items_end_needs_start_check',
+      sql`${t.endLocal} IS NULL OR ${t.startLocal} IS NOT NULL`,
+    ),
+    check('itinerary_items_duration_range_check', sql`${t.durationMinutes} BETWEEN 1 AND 10080`),
+    check('itinerary_items_location_text_length_check', sql`char_length(${t.locationText}) <= 500`),
+    check('itinerary_items_cost_minor_check', sql`${t.costMinor} >= 0`),
+    check('itinerary_items_cost_currency_format_check', sql`${t.costCurrency} ~ '^[A-Z]{3}$'`),
+    check(
+      'itinerary_items_cost_pair_check',
+      sql`(${t.costMinor} IS NULL) = (${t.costCurrency} IS NULL)`,
+    ),
+    check('itinerary_items_booking_ref_length_check', sql`char_length(${t.bookingRef}) <= 100`),
+    check(
+      'itinerary_items_booking_url_check',
+      sql`char_length(${t.bookingUrl}) <= 2000 AND ${t.bookingUrl} ~ '^https?://'`,
+    ),
+  ],
+);
+
 // Idempotency ledger for POST /v1/sync/push: replaying a mutation_id returns the stored result.
 export const processedMutations = pgTable(
   'processed_mutations',
@@ -222,6 +308,7 @@ export type UserRow = typeof users.$inferSelect;
 export type TripRow = typeof trips.$inferSelect;
 export type DestinationRow = typeof destinations.$inferSelect;
 export type TripDayRow = typeof tripDays.$inferSelect;
+export type ItineraryItemRow = typeof itineraryItems.$inferSelect;
 export type ProcessedMutationRow = typeof processedMutations.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type PasswordResetRow = typeof passwordResets.$inferSelect;

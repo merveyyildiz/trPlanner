@@ -4,7 +4,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
-import { ThemeProvider, useFonts, useTheme } from '@/ui';
+import { ThemeProvider, ToastProvider, useFonts, useTheme } from '@/ui';
 
 function ThemedRoot() {
   const theme = useTheme();
@@ -16,6 +16,8 @@ function ThemedRoot() {
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.color.bg } }}
       >
         <Stack.Screen name="index" />
+        {/* Temporary ADR 0011 spike: outside the auth guard so a release build can open it via deep link without an API. */}
+        <Stack.Screen name="drag-spike" options={{ headerShown: true, title: 'Drag spike' }} />
         {/* Guards make login/logout swap the stack without manual navigation calls. */}
         <Stack.Protected guard={auth.status === 'authenticated'}>
           <Stack.Screen name="(app)" />
@@ -58,7 +60,9 @@ export default function RootLayout() {
         <NativeProviders>
           <ThemeProvider>
             <AuthProvider>
-              <ThemedRoot />
+              <ToastProvider>
+                <ThemedRoot />
+              </ToastProvider>
             </AuthProvider>
           </ThemeProvider>
         </NativeProviders>

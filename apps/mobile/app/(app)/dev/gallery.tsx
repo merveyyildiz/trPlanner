@@ -2,6 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { BedDouble, Inbox, MapPin, Plus, Settings } from 'lucide-react-native';
 
+import { TimelineRow } from '@/features/itinerary/components/TimelineRow';
+import type { ItineraryItem } from '@/features/itinerary/types';
+import {
+  buildRowViews,
+  type RowView,
+  type TimelineMode,
+} from '@/features/itinerary/timeline-model';
+
 import {
   Banner,
   Button,
@@ -19,6 +27,7 @@ import {
   ThemeProvider,
   itemKinds,
   useTheme,
+  useToast,
   type ColorScheme,
   type TypeVariant,
 } from '@/ui';
@@ -38,6 +47,104 @@ const typeVariants: readonly TypeVariant[] = [
 ];
 
 const noop = () => undefined;
+
+// Sample rows covering every timeline variant: untimed, start only, start+end, start+duration,
+// duration only, next-day end, other zone, overlap, gap, out-of-order, note, and an idea.
+const ROME = 'Europe/Rome';
+const STAMP = '2026-05-01T00:00:00.000Z';
+function sample(id: string, extra: Partial<ItineraryItem>): ItineraryItem {
+  return {
+    id,
+    trip_id: 'gallery',
+    day_id: 'gallery-day',
+    kind: 'activity',
+    title: id,
+    description: null,
+    start_local: null,
+    start_tz: null,
+    end_local: null,
+    end_tz: null,
+    duration_minutes: null,
+    location_text: null,
+    cost_minor: null,
+    cost_currency: null,
+    booking_ref: null,
+    booking_url: null,
+    sort_key: id,
+    version: 1,
+    server_seq: 1,
+    created_at: STAMP,
+    updated_at: STAMP,
+    deleted_at: null,
+    ...extra,
+  };
+}
+const at = (time: string) => ({ start_local: `2026-05-01T${time}`, start_tz: ROME });
+const GALLERY_DAY: ItineraryItem[] = [
+  sample('a1', {
+    title: 'Kahvaltı (başlangıç + bitiş)',
+    ...at('08:30'),
+    end_local: '2026-05-01T09:30',
+    end_tz: ROME,
+  }),
+  sample('a2', {
+    title: 'Müze (başlangıç + süre)',
+    ...at('10:00'),
+    duration_minutes: 120,
+    location_text: 'Musei Vaticani',
+  }),
+  sample('a3', {
+    title: 'Öğle yemeği (çakışıyor)',
+    kind: 'meal',
+    ...at('11:00'),
+    duration_minutes: 60,
+    cost_minor: 4500,
+    cost_currency: 'EUR',
+  }),
+  sample('a4', { title: 'Saatsiz not', kind: 'note', description: 'Biletleri yanına al.' }),
+  sample('a5', { title: 'Sadece süre', duration_minutes: 90 }),
+  sample('a6', { title: 'Yürüyüş (yalnızca başlangıç, boşluk öncesi)', ...at('16:00') }),
+  sample('a7', { title: 'Paris saati ile', ...at('17:30'), start_tz: 'Europe/Paris' }),
+  sample('a8', {
+    title: 'Gece turu (ertesi gün biter)',
+    ...at('23:00'),
+    end_local: '2026-05-02T01:30',
+    end_tz: ROME,
+  }),
+  sample('a9', { title: 'Sıra dışı saat', ...at('07:00') }),
+];
+const GALLERY_IDEAS: ItineraryItem[] = [
+  sample('i1', {
+    title: 'Fikir: Trastevere akşamı',
+    day_id: null,
+    ...at('20:00'),
+    duration_minutes: 120,
+  }),
+];
+
+function TimelineGallery() {
+  const theme = useTheme();
+  const render = (items: ItineraryItem[], mode: TimelineMode) => {
+    const views = buildRowViews(items, ROME, mode);
+    return items.map((item, index) => (
+      <TimelineRow
+        key={item.id}
+        item={item}
+        view={views[index] as RowView}
+        mode={mode}
+        isFirst={index === 0}
+        isLast={index === items.length - 1}
+        onPress={noop}
+      />
+    ));
+  };
+  return (
+    <View style={{ gap: theme.space.sm }}>
+      {render(GALLERY_DAY, 'day')}
+      {render(GALLERY_IDEAS, 'ideas')}
+    </View>
+  );
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const theme = useTheme();
@@ -74,6 +181,7 @@ function GalleryBody({
   const [selectedKind, setSelectedKind] = useState<string | null>('meal');
   const [bannerVisible, setBannerVisible] = useState(true);
   const [text, setText] = useState('');
+  const toast = useToast();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.color.bg }}>
@@ -228,6 +336,20 @@ function GalleryBody({
             <Chip kind="meal" label="Static meal" />
             <Chip label="Plain" />
           </Row>
+        </Section>
+
+        <Section title="Timeline rows">
+          <TimelineGallery />
+          <Button
+            label="Show toast with undo"
+            variant="secondary"
+            onPress={() =>
+              toast.show({
+                message: 'Kolezyum turu taşındı · 2 May',
+                action: { label: 'Geri al', onPress: noop },
+              })
+            }
+          />
         </Section>
 
         <Section title="Divider">

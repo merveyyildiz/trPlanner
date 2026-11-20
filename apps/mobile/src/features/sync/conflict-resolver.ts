@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { SyncEntity, getSyncEntityMeta } from '@trplanner/shared';
 
+import { softDeleteItem } from '@/features/itinerary/repository';
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
 import { coalesceOutboxEntry } from '@/features/trips/outbox-repository';
@@ -13,6 +14,7 @@ import {
 } from '@/features/trips/trip-repository';
 import type { ConflictEntry } from '@/features/trips/trip-types';
 
+import { pairedFieldGroups } from './paired-fields';
 import { getConflictsForEntity, removeConflictsForEntity } from './conflict-repository';
 import { parseConflictValue } from './conflict-labels';
 
@@ -29,6 +31,7 @@ const TABLES: Record<SyncEntity, string> = {
   trips: 'trips',
   destinations: 'destinations',
   trip_days: 'trip_days',
+  itinerary_items: 'itinerary_items',
 };
 
 // Columns accepted by each entity's create patch; a restored copy is built from exactly these.
@@ -36,6 +39,24 @@ const CREATE_FIELDS: Record<SyncEntity, readonly string[]> = {
   trips: ['name', 'start_date', 'end_date', 'primary_timezone', 'cover_url'],
   destinations: ['trip_id', 'name', 'country_code', 'timezone', 'lat', 'lng', 'sort_key'],
   trip_days: ['trip_id', 'date', 'timezone', 'title', 'destination_id'],
+  itinerary_items: [
+    'trip_id',
+    'day_id',
+    'kind',
+    'title',
+    'description',
+    'start_local',
+    'start_tz',
+    'end_local',
+    'end_tz',
+    'duration_minutes',
+    'location_text',
+    'cost_minor',
+    'cost_currency',
+    'booking_ref',
+    'booking_url',
+    'sort_key',
+  ],
 };
 
 type Row = Record<string, unknown>;
@@ -95,6 +116,20 @@ async function resolveFields(
     patch[field] = parseConflictValue(conflict.my_value);
     snapshot[field] = parseConflictValue(conflict.their_value);
   }
+  // A time and its zone (or cost and currency) are one value: keeping mine for one half keeps
+  // mine for the other, or the server would reject the half-pair.
+  for (const group of pairedFieldGroups(entity)) {
+    if (!group.some((field) => field in patch)) {
+      continue;
+    }
+    for (const field of group.filter((member) => !(member in patch))) {
+      const conflict = conflicts.find((c) => c.field_name === field);
+      patch[field] =
+        conflict === undefined ? (row[field] ?? null) : parseConflictValue(conflict.my_value);
+      snapshot[field] =
+        conflict === undefined ? (row[field] ?? null) : parseConflictValue(conflict.their_value);
+    }
+  }
   if (Object.keys(patch).length === 0) {
     return;
   }
@@ -132,6 +167,9 @@ async function resolveRecord(
         break;
       case 'trip_days':
         await softDeleteTripDay(tx, entityId, now);
+        break;
+      case 'itinerary_items':
+        await softDeleteItem(tx, entityId, now);
         break;
       default: {
         const unreachable: never = entity;

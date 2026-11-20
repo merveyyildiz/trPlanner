@@ -1,5 +1,8 @@
 import { formatDate, formatDateRange, formatWeekday } from '../format';
-import { validateTripForm } from '../trip-form';
+import { findCityById } from '@trplanner/shared';
+
+import { cityOfDestination, searchCityOptions, validateTripForm } from '../trip-form';
+import type { Destination } from '../trip-types';
 import { formatRelativeTime } from '@/features/sync/relative-time';
 
 describe('date formatting', () => {
@@ -45,23 +48,20 @@ describe('formatRelativeTime', () => {
 });
 
 describe('validateTripForm', () => {
+  const rome = findCityById('it-rome');
+  if (rome === undefined) throw new Error('fixture city missing');
   const valid = {
     name: 'Rome',
     startDate: '2026-05-01',
     endDate: '2026-05-04',
-    timezone: 'Europe/Rome',
+    city: rome,
   };
 
   it('accepts a complete form and trims input', () => {
     const result = validateTripForm({ ...valid, name: '  Rome ' });
     expect(result).toEqual({
       ok: true,
-      value: {
-        name: 'Rome',
-        startDate: '2026-05-01',
-        endDate: '2026-05-04',
-        primaryTimezone: 'Europe/Rome',
-      },
+      value: { name: 'Rome', startDate: '2026-05-01', endDate: '2026-05-04', city: rome },
     });
   });
 
@@ -80,9 +80,42 @@ describe('validateTripForm', () => {
     expect(!result.ok && result.errors.endDate).toBeDefined();
   });
 
-  it('rejects impossible calendar dates and unknown time zones', () => {
-    const result = validateTripForm({ ...valid, startDate: '2026-02-30', timezone: 'Mars/Base' });
+  it('rejects impossible calendar dates', () => {
+    const result = validateTripForm({ ...valid, startDate: '2026-02-30' });
     expect(!result.ok && result.errors.startDate).toBeDefined();
-    expect(!result.ok && result.errors.timezone).toBeDefined();
+  });
+
+  it('requires a destination city for a new trip', () => {
+    const result = validateTripForm({ ...valid, city: null });
+    expect(!result.ok && result.errors.city).toBe('Gideceğin şehri seç.');
+  });
+
+  it('lets an existing trip without a known city keep its stored zone', () => {
+    const result = validateTripForm({ ...valid, city: null }, 'edit');
+    expect(result.ok && result.value.city).toBeNull();
+  });
+});
+
+describe('city helpers', () => {
+  it('finds cities regardless of Turkish diacritics and case', () => {
+    expect(searchCityOptions('istanbul')[0]?.timezone).toBe('Europe/Istanbul');
+    expect(searchCityOptions('ISTANBUL')[0]?.id).toBe(searchCityOptions('İstanbul')[0]?.id);
+  });
+
+  it('shows no options for empty text and none for an unknown city', () => {
+    expect(searchCityOptions('   ')).toEqual([]);
+    expect(searchCityOptions('zzzzqqq')).toEqual([]);
+  });
+
+  it('recovers the city a destination was created from', () => {
+    const rome = findCityById('it-rome');
+    const destination = {
+      name: rome?.name ?? '',
+      country_code: 'IT',
+      timezone: 'Europe/Rome',
+    } as Destination;
+    expect(cityOfDestination(destination)?.id).toBe('it-rome');
+    expect(cityOfDestination({ ...destination, name: 'Nowhere' })).toBeNull();
+    expect(cityOfDestination(undefined)).toBeNull();
   });
 });

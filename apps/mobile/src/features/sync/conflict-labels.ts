@@ -15,12 +15,26 @@ export const FIELD_LABELS: Record<string, string> = {
   destination_id: 'Destinasyon',
   lat: 'Enlem',
   lng: 'Boylam',
+  day_id: 'Gün',
+  kind: 'Tür',
+  description: 'Açıklama',
+  start_local: 'Başlangıç saati',
+  start_tz: 'Başlangıç saat dilimi',
+  end_local: 'Bitiş saati',
+  end_tz: 'Bitiş saat dilimi',
+  duration_minutes: 'Süre (dk)',
+  location_text: 'Konum',
+  cost_minor: 'Tutar',
+  cost_currency: 'Para birimi',
+  booking_ref: 'Rezervasyon no',
+  booking_url: 'Rezervasyon bağlantısı',
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
   trips: 'Gezi',
   destinations: 'Destinasyon',
   trip_days: 'Gün',
+  itinerary_items: 'Öğe',
 };
 
 export type ConflictGroup = {
@@ -105,6 +119,13 @@ export async function getRecordTitle(
         entityId,
       );
       return row === null ? entityLabel(entity) : (row.title ?? row.date);
+    }
+    case 'itinerary_items': {
+      const row = await db.getFirstAsync<{ title: string }>(
+        'SELECT title FROM itinerary_items WHERE id = ?',
+        entityId,
+      );
+      return row?.title ?? entityLabel(entity);
     }
     default:
       return entityLabel(entity);

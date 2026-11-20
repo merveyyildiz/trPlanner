@@ -1,4 +1,4 @@
-export type ItemKind = 'meal' | 'transport' | 'stay' | 'place' | 'activity' | 'note';
+export type ItemKind = 'meal' | 'transport' | 'stay_event' | 'place' | 'activity' | 'note';
 
 export type SemanticColors = {
   bg: string;
@@ -13,9 +13,15 @@ export type SemanticColors = {
   warning: string;
   success: string;
   overlay: string;
+  // Decorative coral for nodes and tracks only: white text on it fails 4.5:1, so fills that carry
+  // text use `accent`.
+  accentDecor: string;
+  surfaceTint: string;
+  outline: string;
+  teal: string;
   kindMeal: string;
   kindTransport: string;
-  kindStay: string;
+  kindStayEvent: string;
   kindPlace: string;
   kindActivity: string;
   kindNote: string;
@@ -25,7 +31,7 @@ export type SemanticColors = {
 const kindColors = {
   kindMeal: '#E8843A',
   kindTransport: '#4A7CC4',
-  kindStay: '#8B6CC4',
+  kindStayEvent: '#8B6CC4',
   kindPlace: '#4AAF7C',
   kindActivity: '#C4A43A',
   kindNote: '#78716C',
@@ -44,6 +50,10 @@ export const lightColors: SemanticColors = {
   warning: '#C48B2A',
   success: '#006B57',
   overlay: 'rgba(37, 24, 23, 0.4)',
+  accentDecor: '#FF6B5B',
+  surfaceTint: '#FFF0EE',
+  outline: '#8C716D',
+  teal: '#006B5F',
   ...kindColors,
 };
 
@@ -60,6 +70,10 @@ export const darkColors: SemanticColors = {
   warning: '#FFD08A',
   success: '#54DCBA',
   overlay: 'rgba(0, 0, 0, 0.6)',
+  accentDecor: '#FF8A7C',
+  surfaceTint: '#2A2120',
+  outline: '#A08C88',
+  teal: '#54DCBA',
   ...kindColors,
 };
 
@@ -77,8 +91,8 @@ export function kindColorKey(kind: ItemKind): keyof SemanticColors {
       return 'kindMeal';
     case 'transport':
       return 'kindTransport';
-    case 'stay':
-      return 'kindStay';
+    case 'stay_event':
+      return 'kindStayEvent';
     case 'place':
       return 'kindPlace';
     case 'activity':
@@ -95,7 +109,7 @@ export function kindColorKey(kind: ItemKind): keyof SemanticColors {
 export const itemKinds: readonly ItemKind[] = [
   'meal',
   'transport',
-  'stay',
+  'stay_event',
   'place',
   'activity',
   'note',

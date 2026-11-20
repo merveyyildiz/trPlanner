@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import type { City } from '@trplanner/shared';
 import {
   Calendar,
   CalendarCheck,
@@ -14,14 +15,15 @@ import {
 
 import { useDb } from '@/features/data/DatabaseProvider';
 import {
-  TIMEZONE_SUGGESTIONS,
+  cityOfDestination,
+  searchCityOptions,
   validateTripForm,
   type TripFormErrors,
   type TripFormValues,
 } from '@/features/trips/trip-form';
 import { createTrip, updateTrip, ValidationError } from '@/features/trips/trip-operations';
 import { useTripDetail } from '@/features/trips/use-trips';
-import { Banner, Chip, EmptyState, ErrorState, PressableScale, Screen, Skeleton, Text } from '@/ui';
+import { Banner, EmptyState, ErrorState, PressableScale, Screen, Skeleton, Text } from '@/ui';
 
 // ── Stitch design tokens (from Tailwind config) ──
 const S = {
@@ -159,14 +161,6 @@ function DateCard({
   );
 }
 
-function deviceTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch {
-    return 'Europe/Istanbul';
-  }
-}
-
 function computeDayCount(start: string, end: string): number | null {
   if (start.length === 0 || end.length === 0) return null;
   const s = new Date(start);
@@ -234,7 +228,7 @@ function StitchInput({
   );
 }
 
-const EMPTY_FORM: TripFormValues = { name: '', startDate: '', endDate: '', timezone: '' };
+const EMPTY_FORM: TripFormValues = { name: '', startDate: '', endDate: '', city: null };
 
 export default function CreateTripScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
@@ -243,40 +237,39 @@ export default function CreateTripScreen() {
   const db = useDb();
   const detail = useTripDetail(editingId ?? '');
 
-  const [values, setValues] = useState<TripFormValues>({
-    ...EMPTY_FORM,
-    timezone: deviceTimezone(),
-  });
+  const [values, setValues] = useState<TripFormValues>(EMPTY_FORM);
+  const [cityQuery, setCityQuery] = useState('');
   const [errors, setErrors] = useState<TripFormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
 
   const { trip } = detail;
+  const cityOptions = useMemo(() => searchCityOptions(cityQuery), [cityQuery]);
   useEffect(() => {
     if (editingId !== null && trip !== null && !prefilled) {
       setValues({
         name: trip.name,
         startDate: trip.start_date ?? '',
         endDate: trip.end_date ?? '',
-        timezone: trip.primary_timezone,
+        city: cityOfDestination(detail.destinations[0]),
       });
       setPrefilled(true);
     }
-  }, [editingId, trip, prefilled]);
+  }, [editingId, trip, prefilled, detail.destinations]);
 
   const dayCount = useMemo(
     () => computeDayCount(values.startDate, values.endDate),
     [values.startDate, values.endDate],
   );
 
-  const set = (key: keyof TripFormValues) => (text: string) => {
+  const set = (key: 'name' | 'startDate' | 'endDate') => (text: string) => {
     setValues((previous) => ({ ...previous, [key]: text }));
     setErrors((previous) => ({ ...previous, [key]: undefined }));
   };
 
   const save = async (): Promise<void> => {
-    const result = validateTripForm(values);
+    const result = validateTripForm(values, editingId !== null ? 'edit' : 'create');
     if (!result.ok) {
       setErrors(result.errors);
       return;
@@ -284,10 +277,27 @@ export default function CreateTripScreen() {
     setSaving(true);
     setSaveError(null);
     try {
+      const { name, startDate, endDate, city } = result.value;
+      const destination =
+        city === null
+          ? undefined
+          : { name: city.name, countryCode: city.countryCode, timezone: city.timezone };
       if (editingId !== null) {
-        await updateTrip(db, editingId, result.value);
-      } else {
-        await createTrip(db, result.value);
+        // Existing days keep their own timezones; only the trip and its first destination follow.
+        await updateTrip(db, editingId, {
+          name,
+          startDate,
+          endDate,
+          ...(city === null ? {} : { primaryTimezone: city.timezone, destination }),
+        });
+      } else if (city !== null) {
+        await createTrip(db, {
+          name,
+          startDate,
+          endDate,
+          primaryTimezone: city.timezone,
+          destination,
+        });
       }
       router.back();
     } catch (reason) {
@@ -296,6 +306,12 @@ export default function CreateTripScreen() {
       );
       setSaving(false);
     }
+  };
+
+  const chooseCity = (city: City | null): void => {
+    setValues((previous) => ({ ...previous, city }));
+    setErrors((previous) => ({ ...previous, city: undefined }));
+    setCityQuery('');
   };
 
   const title = editingId !== null ? 'Seyahati düzenle' : 'Yeni seyahat';
@@ -374,29 +390,71 @@ export default function CreateTripScreen() {
           rightIcon={<Pencil size={18} color={S.outline} />}
         />
 
-        {/* ── Timezone ── */}
+        {/* ── Destination city (ADR 0013: the timezone comes from it) ── */}
         <View style={{ gap: 8 }}>
-          <StitchInput
-            label="Saat dilimi"
-            value={values.timezone}
-            onChangeText={set('timezone')}
-            error={errors.timezone}
-            placeholder="Europe/Istanbul"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="done"
-            rightIcon={<MapPin size={18} color={S.coral} />}
-          />
-          <View style={[styles.chips, { gap: 8 }]}>
-            {TIMEZONE_SUGGESTIONS.map((zone) => (
-              <Chip
-                key={zone}
-                label={zone}
-                selected={values.timezone === zone}
-                onPress={() => set('timezone')(zone)}
+          {values.city !== null ? (
+            <View style={{ gap: 8 }}>
+              <Text variant="labelMedium" style={{ color: S.onSurface, fontWeight: '600' }}>
+                Nereye?
+              </Text>
+              <View style={[styles.selectedCity, S.shadow]}>
+                <MapPin size={18} color={S.coral} />
+                <Text variant="bodyMedium" style={{ color: S.onSurface, flex: 1 }}>
+                  {values.city.name} · {values.city.countryCode}
+                </Text>
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel="Şehri değiştir"
+                  onPress={() => chooseCity(null)}
+                  style={styles.changeCity}
+                >
+                  <Text variant="labelMedium" style={{ color: S.primary, fontWeight: '700' }}>
+                    Değiştir
+                  </Text>
+                </PressableScale>
+              </View>
+            </View>
+          ) : (
+            <>
+              <StitchInput
+                label="Nereye?"
+                value={cityQuery}
+                onChangeText={setCityQuery}
+                error={errors.city}
+                placeholder="Şehir ara (örn. Roma)"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                rightIcon={<MapPin size={18} color={S.coral} />}
               />
-            ))}
-          </View>
+              {editingId !== null && trip !== null && cityQuery.trim().length === 0 ? (
+                <Text variant="bodySmall" style={{ color: S.onSurfaceVariant }}>
+                  Şehir listede yok; mevcut saat dilimi korunuyor ({trip.primary_timezone}).
+                </Text>
+              ) : null}
+              {cityQuery.trim().length > 0 && cityOptions.length === 0 ? (
+                <Text variant="bodyMedium" style={{ color: S.onSurfaceVariant }}>
+                  Şehir bulunamadı
+                </Text>
+              ) : null}
+              {cityOptions.map((city) => (
+                <Pressable
+                  key={city.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${city.name}, ${city.countryCode}`}
+                  onPress={() => chooseCity(city)}
+                  style={styles.cityOption}
+                >
+                  <Text variant="bodyMedium" style={{ color: S.onSurface, flex: 1 }}>
+                    {city.name}
+                  </Text>
+                  <Text variant="labelSmall" style={{ color: S.onSurfaceVariant }}>
+                    {city.countryCode}
+                  </Text>
+                </Pressable>
+              ))}
+            </>
+          )}
         </View>
 
         {/* ── Travel Dates ── */}
@@ -536,10 +594,35 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 
-  /* Chips */
-  chips: {
+  /* City */
+  selectedCity: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
+    paddingLeft: 16,
+    borderWidth: 1,
+    borderRadius: 12,
+    borderColor: S.surfaceHighest,
+    backgroundColor: S.surfaceLowest,
+  },
+  changeCity: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cityOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: S.surfaceHighest,
+    backgroundColor: S.surfaceLowest,
   },
 
   /* CTA */

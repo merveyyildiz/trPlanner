@@ -4,6 +4,7 @@ import { buildApp } from '../../app.js';
 import { getDb } from '../../db/client.js';
 import { passwordResets, refreshTokens, userSyncState, users } from '../../db/schema.js';
 import type { Mailer } from '../../mailer/types.js';
+import { assertConnectedToTestDb } from '../../test/helpers.js';
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 
@@ -20,6 +21,7 @@ const testMailer: Mailer = {
 
 async function cleanDb(): Promise<void> {
   const db = getDb();
+  await assertConnectedToTestDb();
   await db.delete(passwordResets);
   await db.delete(refreshTokens);
   await db.delete(userSyncState);

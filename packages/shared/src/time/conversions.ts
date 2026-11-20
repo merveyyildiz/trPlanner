@@ -24,13 +24,32 @@ export function toInstant(
   local: LocalDateTime,
   tz: IanaZone,
 ): { instant: IsoInstant; wasAdjusted: boolean } {
-  const tzDate = makeTZDate(local, tz);
-  const instant = tzDate.toISOString() as IsoInstant;
+  // An ambiguous wall time (fall-back overlap) resolves to the EARLIER occurrence (ADR 0004).
+  // TZDate alone picks by the device zone, so the earlier candidate is chosen explicitly.
+  const [y, m, d, h, min] = parseDateParts(local);
+  const wall = Date.UTC(y, m, d, h, min);
+  const offsets = new Set([
+    offsetMinutesAt(wall - MS_PER_DAY, tz),
+    offsetMinutesAt(wall + MS_PER_DAY, tz),
+  ]);
+  const valid = [...offsets]
+    .map((offset) => wall - offset * 60_000)
+    .filter((ms) => offsetMinutesAt(ms, tz) * 60_000 === wall - ms)
+    .sort((a, b) => a - b);
+  const earliest = valid[0];
+  if (earliest !== undefined) {
+    return { instant: new Date(earliest).toISOString() as IsoInstant, wasAdjusted: false };
+  }
 
-  const roundTrip = fromInstant(instant, tz);
-  const wasAdjusted = roundTrip !== local;
+  // Spring-forward gap: the time does not exist; TZDate moves it forward (02:30 -> 03:30).
+  const instant = new Date(makeTZDate(local, tz).getTime()).toISOString() as IsoInstant;
+  return { instant, wasAdjusted: fromInstant(instant, tz) !== local };
+}
 
-  return { instant, wasAdjusted };
+const MS_PER_DAY = 86_400_000;
+
+function offsetMinutesAt(ms: number, tz: IanaZone): number {
+  return -new TZDate(ms, tz).getTimezoneOffset();
 }
 
 /**

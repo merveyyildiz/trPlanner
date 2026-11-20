@@ -1,9 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-// Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
-export const SCHEMA_VERSION = 3;
+import { migrateLegacyItems } from './migrations/items-to-itinerary';
 
-const SCHEMA_V1 = `
+// SCHEMA_V1..V3 are exported only so upgrade tests can build a legacy database.
+// Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
+export const SCHEMA_VERSION = 4;
+
+export const SCHEMA_V1 = `
   CREATE TABLE IF NOT EXISTS trips (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
@@ -82,7 +85,7 @@ const SCHEMA_V1 = `
   CREATE INDEX IF NOT EXISTS idx_outbox_entity ON outbox(entity, entity_id);
 `;
 
-const SCHEMA_V2 = `
+export const SCHEMA_V2 = `
   CREATE TABLE IF NOT EXISTS items (
     id TEXT PRIMARY KEY NOT NULL,
     trip_id TEXT NOT NULL REFERENCES trips(id),
@@ -115,7 +118,7 @@ const SCHEMA_V2 = `
   CREATE INDEX IF NOT EXISTS idx_items_server_seq ON items(server_seq);
 `;
 
-const SCHEMA_V3 = `
+export const SCHEMA_V3 = `
   CREATE TABLE IF NOT EXISTS conflicts (
     id TEXT PRIMARY KEY NOT NULL,
     entity TEXT NOT NULL,
@@ -131,6 +134,45 @@ const SCHEMA_V3 = `
   CREATE UNIQUE INDEX IF NOT EXISTS conflicts_entity_field_key
     ON conflicts(entity, entity_id, field_name) WHERE field_name IS NOT NULL;
   CREATE INDEX IF NOT EXISTS conflicts_entity_idx ON conflicts(entity, entity_id);
+`;
+
+// ADR 0012. Mirrors PostgreSQL `itinerary_items` without user_id (one signed-in user per local
+// DB) plus the same CHECK constraints, so a bad write fails locally instead of at push time.
+const SCHEMA_V4 = `
+  CREATE TABLE IF NOT EXISTS itinerary_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    day_id TEXT REFERENCES trip_days(id),
+    kind TEXT NOT NULL CHECK(kind IN ('activity', 'note', 'place', 'meal', 'transport', 'stay_event')),
+    title TEXT NOT NULL CHECK(length(title) >= 1 AND length(title) <= 200),
+    description TEXT CHECK(description IS NULL OR length(description) <= 5000),
+    start_local TEXT CHECK(start_local IS NULL OR start_local GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]'),
+    start_tz TEXT,
+    end_local TEXT CHECK(end_local IS NULL OR end_local GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]'),
+    end_tz TEXT,
+    duration_minutes INTEGER CHECK(duration_minutes IS NULL OR (duration_minutes >= 1 AND duration_minutes <= 10080)),
+    location_text TEXT CHECK(location_text IS NULL OR length(location_text) <= 500),
+    cost_minor INTEGER CHECK(cost_minor IS NULL OR cost_minor >= 0),
+    cost_currency TEXT CHECK(cost_currency IS NULL OR cost_currency GLOB '[A-Z][A-Z][A-Z]'),
+    booking_ref TEXT CHECK(booking_ref IS NULL OR length(booking_ref) <= 100),
+    booking_url TEXT CHECK(booking_url IS NULL OR (length(booking_url) <= 2000 AND (booking_url LIKE 'http://%' OR booking_url LIKE 'https://%'))),
+    sort_key TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    CHECK((start_local IS NULL) = (start_tz IS NULL)),
+    CHECK((end_local IS NULL) = (end_tz IS NULL)),
+    CHECK(end_local IS NULL OR start_local IS NOT NULL),
+    CHECK((cost_minor IS NULL) = (cost_currency IS NULL))
+  );
+  CREATE INDEX IF NOT EXISTS itinerary_items_server_seq_idx ON itinerary_items(server_seq);
+  CREATE INDEX IF NOT EXISTS itinerary_items_trip_id_idx ON itinerary_items(trip_id);
+  CREATE INDEX IF NOT EXISTS itinerary_items_day_id_sort_key_idx
+    ON itinerary_items(day_id, sort_key) WHERE deleted_at IS NULL;
+  CREATE INDEX IF NOT EXISTS itinerary_items_ideas_idx
+    ON itinerary_items(trip_id, sort_key) WHERE day_id IS NULL AND deleted_at IS NULL;
 `;
 
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
@@ -159,6 +201,12 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     }
     if (version < 3) {
       await db.execAsync(SCHEMA_V3);
+    }
+    if (version < 4) {
+      await db.execAsync(SCHEMA_V4);
+      // Copy first, drop last: the old table is only removed once every row is safely migrated.
+      await migrateLegacyItems(db);
+      await db.execAsync('DROP TABLE IF EXISTS items');
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

@@ -5,10 +5,9 @@ import {
   getDaysByTripId,
   getDestinationCounts,
   getDestinationsByTripId,
-  getItemsByDayId,
   getTripById,
 } from './trip-repository';
-import type { Destination, Item, Trip, TripDay } from './trip-types';
+import type { Destination, Trip, TripDay } from './trip-types';
 
 export type TripListItem = Trip & { destinationCount: number };
 
@@ -24,21 +23,6 @@ export function useTrips(): {
   }, []);
   return {
     trips: query.data ?? [],
-    loading: query.loading,
-    error: query.error,
-    refresh: query.refresh,
-  };
-}
-
-export function useDayItems(dayId: string): {
-  items: Item[];
-  loading: boolean;
-  error: Error | null;
-  refresh: () => void;
-} {
-  const query = useDbQuery(async (db) => getItemsByDayId(db, dayId), [dayId]);
-  return {
-    items: query.data ?? [],
     loading: query.loading,
     error: query.error,
     refresh: query.refresh,

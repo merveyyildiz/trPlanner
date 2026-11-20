@@ -10,10 +10,6 @@ import type { DestinationRow, TripDayRow, TripRow } from '../../db/schema.js';
 import { TripNotFoundError } from './errors.js';
 import * as repo from './repository.js';
 
-// Sync entry points live in apply.ts; the sync module imports them from here.
-export { applyMutation, listChangesSince } from './apply.js';
-export type { AllocateSeq, ApplyContext } from './apply.js';
-
 // DTOs are explicit so user_id, server_seq and deleted_at never leave the API.
 function toTripDto(row: TripRow): TripDto {
   return {

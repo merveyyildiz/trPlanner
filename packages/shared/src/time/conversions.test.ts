@@ -48,7 +48,15 @@ describe('DST overlap (fall back)', () => {
   it('02:30 during overlap resolves to earlier occurrence', () => {
     const result = toInstant(local('2026-10-25T02:30'), tz('Europe/Berlin'));
     expect(result.wasAdjusted).toBe(false);
-    expect(result.instant).toBeDefined();
+    // 02:30 CEST (+02:00) = 00:30Z; the later 02:30 CET would be 01:30Z.
+    expect(result.instant).toBe('2026-10-25T00:30:00.000Z');
+  });
+
+  it('resolves the overlap the same way whatever the device timezone is', () => {
+    // Regression: TZDate picked the later occurrence when the device zone was UTC.
+    expect(toInstant(local('2026-11-01T01:30'), tz('America/New_York')).instant).toBe(
+      '2026-11-01T05:30:00.000Z',
+    );
   });
 });
 

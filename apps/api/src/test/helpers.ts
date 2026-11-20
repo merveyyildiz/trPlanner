@@ -1,9 +1,11 @@
+import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import type { Mutation } from '@trplanner/shared';
 import type { buildApp } from '../app.js';
 import { getDb } from '../db/client.js';
 import {
   destinations,
+  itineraryItems,
   passwordResets,
   processedMutations,
   refreshTokens,
@@ -13,15 +15,25 @@ import {
   users,
 } from '../db/schema.js';
 import { uuidv7 } from '../lib/uuid.js';
+import { assertTestDatabaseName } from './test-db.js';
 
 export type App = Awaited<ReturnType<typeof buildApp>>;
 
 export const PASSWORD = 'correct-horse-battery';
 
-// Children before parents: trip_days/destinations reference trips with no ON DELETE CASCADE.
+// Checks the live connection, not just the configured URL, before any destructive helper runs.
+export async function assertConnectedToTestDb(): Promise<void> {
+  const rows = await getDb().execute<{ name: string }>(sql`SELECT current_database() AS name`);
+  const name = rows[0]?.name ?? '';
+  assertTestDatabaseName(name);
+}
+
+// Children before parents: itinerary_items/trip_days/destinations reference trips with no ON DELETE CASCADE.
 export async function cleanDb(): Promise<void> {
   const db = getDb();
+  await assertConnectedToTestDb();
   await db.delete(processedMutations);
+  await db.delete(itineraryItems);
   await db.delete(tripDays);
   await db.delete(destinations);
   await db.delete(trips);
@@ -117,5 +129,25 @@ export function createDay(
     entity: 'trip_days',
     entityId,
     patch: { trip_id: tripId, date, timezone: 'Europe/Budapest', ...patch },
+  });
+}
+
+export function createItem(
+  tripId: string,
+  dayId: string | null,
+  entityId = uuidv7(),
+  patch: Record<string, unknown> = {},
+): Mutation {
+  return makeMutation({
+    entity: 'itinerary_items',
+    entityId,
+    patch: {
+      trip_id: tripId,
+      day_id: dayId,
+      kind: 'activity',
+      title: 'Colosseum',
+      sort_key: 'a0',
+      ...patch,
+    },
   });
 }

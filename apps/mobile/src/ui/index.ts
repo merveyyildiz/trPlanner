@@ -3,6 +3,7 @@ export { Banner, type BannerProps, type BannerVariant } from './components/Banne
 export { Button, type ButtonProps, type ButtonVariant } from './components/Button';
 export { Card, type CardProps } from './components/Card';
 export { Chip, kindIcon, type ChipProps } from './components/Chip';
+export { Dialog, type DialogAction, type DialogProps } from './components/Dialog';
 export { Divider } from './components/Divider';
 export { EmptyState, type EmptyStateProps } from './components/EmptyState';
 export { ErrorState, type ErrorStateProps } from './components/ErrorState';
@@ -15,3 +16,4 @@ export { Text, type TextProps } from './components/Text';
 export { TextField, type TextFieldProps } from './components/TextField';
 export { PageHeader, type PageHeaderProps } from './components/PageHeader';
 export { PressableScale } from './components/PressableScale';
+export { ToastProvider, useToast, type ToastOptions } from './components/Toast';

@@ -26,7 +26,10 @@ export default function TripListScreen() {
     }
   }, [pulling, syncStatus]);
 
-  const openTrip = useCallback((tripId: string) => router.push(`/trips/${tripId}`), [router]);
+  const openTrip = useCallback(
+    (tripId: string) => router.push(`/trips/${tripId}/overview`),
+    [router],
+  );
   const createTrip = useCallback(() => router.push('/trips/create'), [router]);
   const onRefresh = useCallback(() => {
     setPulling(true);

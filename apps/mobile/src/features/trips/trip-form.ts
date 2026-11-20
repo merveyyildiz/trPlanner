@@ -1,10 +1,14 @@
-import { IsoDateField, isIanaZone } from '@trplanner/shared';
+import { IsoDateField, searchCities, type City } from '@trplanner/shared';
+
+import type { Destination } from './trip-types';
+
+// The trip's timezone is never typed in: it comes from the destination city (ADR 0013).
 
 export interface TripFormValues {
   name: string;
   startDate: string;
   endDate: string;
-  timezone: string;
+  city: City | null;
 }
 
 export type TripFormErrors = Partial<Record<keyof TripFormValues, string>>;
@@ -13,7 +17,8 @@ export interface ValidTripForm {
   name: string;
   startDate: string | null;
   endDate: string | null;
-  primaryTimezone: string;
+  /** null only when editing a trip whose city is unknown: its stored timezone then stays. */
+  city: City | null;
 }
 
 export type TripFormResult =
@@ -25,12 +30,15 @@ function validateDate(raw: string): string | undefined {
     : 'Tarihi YYYY-AA-GG biçiminde gir (örn. 2026-05-02).';
 }
 
-export function validateTripForm(values: TripFormValues): TripFormResult {
+/** A new trip needs a city (its zone); an edited trip may keep an unknown legacy zone. */
+export function validateTripForm(
+  values: TripFormValues,
+  mode: 'create' | 'edit' = 'create',
+): TripFormResult {
   const errors: TripFormErrors = {};
   const name = values.name.trim();
   const startDate = values.startDate.trim();
   const endDate = values.endDate.trim();
-  const timezone = values.timezone.trim();
 
   if (name.length === 0) {
     errors.name = 'Seyahat adı gerekli.';
@@ -52,8 +60,8 @@ export function validateTripForm(values: TripFormValues): TripFormResult {
   ) {
     errors.endDate = 'Bitiş tarihi başlangıçtan önce olamaz.';
   }
-  if (timezone.length === 0 || !isIanaZone(timezone)) {
-    errors.timezone = 'Geçerli bir saat dilimi gir (örn. Europe/Istanbul).';
+  if (values.city === null && mode === 'create') {
+    errors.city = 'Gideceğin şehri seç.';
   }
 
   const failed = (Object.keys(errors) as (keyof TripFormErrors)[]).filter(
@@ -68,16 +76,26 @@ export function validateTripForm(values: TripFormValues): TripFormResult {
       name,
       startDate: startDate.length > 0 ? startDate : null,
       endDate: endDate.length > 0 ? endDate : null,
-      primaryTimezone: timezone,
+      city: values.city,
     },
   };
 }
 
-export const TIMEZONE_SUGGESTIONS = [
-  'Europe/Istanbul',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Rome',
-  'America/New_York',
-  'Asia/Tokyo',
-] as const;
+/** The listed city a stored destination was created from, if it still matches one. */
+export function cityOfDestination(destination: Destination | undefined): City | null {
+  if (destination === undefined) {
+    return null;
+  }
+  const match = searchCities(destination.name, 20).find(
+    (city) =>
+      (city.name === destination.name || city.nameEn === destination.name) &&
+      city.timezone === destination.timezone &&
+      (destination.country_code === null || city.countryCode === destination.country_code),
+  );
+  return match ?? null;
+}
+
+/** City search for the "Nereye?" field; empty text shows nothing rather than the whole list. */
+export function searchCityOptions(query: string): City[] {
+  return query.trim().length === 0 ? [] : searchCities(query, 8);
+}
