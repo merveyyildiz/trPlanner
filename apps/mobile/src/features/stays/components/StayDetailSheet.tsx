@@ -1,0 +1,127 @@
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { BedDouble } from 'lucide-react-native';
+
+import { CopyRefButton } from '@/features/itinerary/components/CopyRefButton';
+import { formatMoney } from '@/features/itinerary/item-format';
+import { dateWithWeekday, spellOut } from '@/features/transport/transport-model';
+import { Button, Sheet, Text, useTheme, withOpacity } from '@/ui';
+
+import { nightsLabel } from '../stay-form';
+import type { Stay } from '../types';
+
+export type StayDetailSheetProps = {
+  /** null closes the sheet. */
+  stay: Stay | null;
+  onClose: () => void;
+  onEdit: (stay: Stay) => void;
+  onDelete: (stay: Stay) => void;
+};
+
+export function StayDetailSheet({ stay, onClose, onEdit, onDelete }: StayDetailSheetProps) {
+  const theme = useTheme();
+  const tint = theme.color.kindStayEvent;
+  const nights = stay === null ? null : nightsLabel(stay.check_in_date, stay.check_out_date);
+
+  return (
+    <Sheet visible={stay !== null} onDismiss={onClose} title={stay?.name}>
+      {stay !== null ? (
+        <View style={{ gap: theme.space.md }}>
+          <View
+            style={[
+              styles.badge,
+              {
+                backgroundColor: withOpacity(tint, 0.15),
+                borderRadius: theme.radius.full,
+                gap: theme.space.xs,
+              },
+            ]}
+          >
+            <BedDouble size={14} color={tint} />
+            <Text variant="labelMedium">Konaklama</Text>
+          </View>
+
+          {stay.address !== null && stay.address !== '' ? (
+            <View style={[styles.inline, styles.between]}>
+              <Text variant="bodyMedium" selectable style={styles.flex}>
+                {stay.address}
+              </Text>
+              <CopyRefButton
+                value={stay.address}
+                accessibilityLabel="Adresi kopyala"
+                message="Adres kopyalandı"
+              />
+            </View>
+          ) : null}
+
+          <Text variant="titleMedium" style={styles.tabular}>
+            {dateWithWeekday(stay.check_in_date)}
+            {stay.check_in_time !== null ? ` ${stay.check_in_time}` : ''} →{' '}
+            {dateWithWeekday(stay.check_out_date)}
+            {stay.check_out_time !== null ? ` ${stay.check_out_time}` : ''}
+            {nights !== null ? ` · ${nights}` : ''}
+          </Text>
+
+          {stay.cost_minor !== null && stay.cost_currency !== null ? (
+            <Text variant="titleMedium">
+              Toplam {formatMoney(stay.cost_minor, stay.cost_currency)}
+            </Text>
+          ) : null}
+
+          {stay.booking_ref !== null && stay.booking_ref !== '' ? (
+            <View style={[styles.inline, styles.between]}>
+              <View style={styles.flex}>
+                <Text variant="labelMedium" tone="textMuted">
+                  Rezervasyon kodu
+                </Text>
+                <Text
+                  variant="titleMedium"
+                  selectable
+                  accessibilityLabel={`Rezervasyon kodu ${spellOut(stay.booking_ref)}`}
+                >
+                  {stay.booking_ref}
+                </Text>
+              </View>
+              <CopyRefButton value={stay.booking_ref} />
+            </View>
+          ) : null}
+          {stay.booking_url !== null && stay.booking_url !== '' ? (
+            <Button
+              label="Rezervasyonu aç"
+              variant="secondary"
+              onPress={() => void Linking.openURL(stay.booking_url ?? '')}
+            />
+          ) : null}
+
+          <View style={{ gap: theme.space.sm, marginTop: theme.space.sm }}>
+            <Button label="Düzenle" onPress={() => onEdit(stay)} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sil"
+              onPress={() => onDelete(stay)}
+              style={[styles.delete, { minHeight: theme.minTouchTarget }]}
+            >
+              <Text variant="labelLarge" tone="danger">
+                Sil
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  inline: { flexDirection: 'row', alignItems: 'center' },
+  between: { justifyContent: 'space-between' },
+  flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  delete: { alignItems: 'center', justifyContent: 'center' },
+});
