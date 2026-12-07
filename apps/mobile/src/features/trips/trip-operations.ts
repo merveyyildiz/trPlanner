@@ -17,15 +17,11 @@ import {
 
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
-import {
-  getIdeasByTripId,
-  getItemsByDayId,
-  getItemsByTripId,
-  upsertItem,
-} from '@/features/itinerary/repository';
-import { getStaysByTripId } from '@/features/stays/repository';
+import { getIdeasByTripId, getItemsByDayId, upsertItem } from '@/features/itinerary/repository';
 
 import { diffFields, enqueue, parseOrThrow, ValidationError } from './mutation-helpers';
+import { addToOutbox } from './outbox-repository';
+import { dropOutboxOfTrip, hasQueuedTripCreate } from './trip-cascade';
 import {
   getDaysByTripId,
   getDestinationById,
@@ -389,73 +385,36 @@ export async function deleteTrip(db: SQLiteDatabase, id: string): Promise<void> 
     if (trip === null) {
       return false;
     }
-    const destinations = await getDestinationsByTripId(tx, id);
-    const days = await getDaysByTripId(tx, id);
-    const items = await getItemsByTripId(tx, id);
-    const stays = await getStaysByTripId(tx, id);
+    const neverSynced = await hasQueuedTripCreate(tx, id);
+    // Hides the trip and every live child locally, all stamped with `now` (the conflict resolver
+    // uses that stamp to find them again).
     await softDeleteTrip(tx, id, now);
-    // Children first, trip last. Transport details get no delete of their own: the server removes
-    // them when their item (or the trip) is deleted, and a detail delete that applied while its
-    // item delete conflicted would lose the detail for good when the user keeps the item.
-    for (const item of items) {
-      if (item.version === 0) {
-        // The item's create/delete pair cancels out, so its detail's queued create must go too.
-        await tx.runAsync(
-          "DELETE FROM outbox WHERE entity = 'transport' AND entity_id = ? AND op = 'create'",
-          item.id,
-        );
-      }
-      await enqueue(tx, {
-        entity: 'itinerary_items',
-        entityId: item.id,
-        op: 'delete',
-        patch: {},
-        baseVersion: item.version,
-        baseSnapshot: {},
-        now,
-      });
+    if (neverSynced) {
+      // Nothing of this trip exists on the server, so there is nothing to tell it.
+      await dropOutboxOfTrip(tx, id);
+      return true;
     }
-    for (const day of days) {
-      await enqueue(tx, {
-        entity: 'trip_days',
-        entityId: day.id,
-        op: 'delete',
-        patch: {},
-        baseVersion: day.version,
-        baseSnapshot: {},
-        now,
-      });
-    }
-    for (const destination of destinations) {
-      await enqueue(tx, {
-        entity: 'destinations',
-        entityId: destination.id,
-        op: 'delete',
-        patch: {},
-        baseVersion: destination.version,
-        baseSnapshot: {},
-        now,
-      });
-    }
-    for (const stay of stays) {
-      await enqueue(tx, {
-        entity: 'stays',
-        entityId: stay.id,
-        op: 'delete',
-        patch: {},
-        baseVersion: stay.version,
-        baseSnapshot: {},
-        now,
-      });
-    }
-    await enqueue(tx, {
+    // Only the trip delete is queued. The server tombstones every child itself when it applies it
+    // (own version bump and server_seq), and the pull brings those tombstones back. Separate child
+    // deletes would apply even when the trip delete conflicts, so "keep the trip" would bring the
+    // trip back with its children gone for good.
+    // Pending child creates and edits stay in the outbox untouched: they sit before the trip delete
+    // and are applied first, so "keep the trip" finds them on the server and a completed delete
+    // cascades over them. That is why no queued child entry is dropped here, even for children that
+    // never synced: dropping a never-synced child's create would lose it when the user keeps the
+    // trip, and the outbox has no in-flight status to tell a sent create from an unsent one anyway.
+    // Appended, not coalesced: folding it into an earlier pending trip update would move the delete
+    // in front of child creates queued in between, and the server would reject those.
+    await addToOutbox(tx, {
+      id: randomUUID(),
+      mutation_id: randomUUID(),
       entity: 'trips',
-      entityId: id,
+      entity_id: id,
       op: 'delete',
-      patch: {},
-      baseVersion: trip.version,
-      baseSnapshot: {},
-      now,
+      patch: '{}',
+      base_version: trip.version,
+      base_snapshot: '{}',
+      created_at: now,
     });
     return true;
   });

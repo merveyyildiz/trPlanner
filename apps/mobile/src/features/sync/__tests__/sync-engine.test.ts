@@ -151,7 +151,7 @@ describe('local operations', () => {
     expect(ops).toEqual(['trips:update', 'trip_days:create', 'trip_days:delete']);
   });
 
-  it('soft-deletes a trip with its days and queues a delete for each', async () => {
+  it('soft-deletes a trip with its days and queues only the trip delete', async () => {
     const id = await createTrip(db, {
       name: 'Gone',
       startDate: '2026-05-01',
@@ -168,7 +168,7 @@ describe('local operations', () => {
     );
     expect(row?.deleted_at).not.toBeNull();
     const deletes = (await getOutboxEntries(db)).filter((e) => e.op === 'delete');
-    expect(deletes.map((e) => e.entity)).toEqual(['trip_days', 'trip_days', 'trips']);
+    expect(deletes.map((e) => e.entity)).toEqual(['trips']);
   });
 });
 

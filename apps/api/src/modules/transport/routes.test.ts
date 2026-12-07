@@ -474,6 +474,31 @@ describe('transport cascades', () => {
     expect(stay?.version).toBe(2);
   });
 
+  // The device sends a trip delete as ONE mutation and relies on this cascade for every child
+  // (a separate child delete would apply even when the trip delete conflicts).
+  it('a trip delete reaches a device as tombstones for every child type, each above the old cursor', async () => {
+    const { tripId, itemId } = await setupTripWithTransportItem(alice);
+    await pushOne(alice, createTransport(tripId, itemId));
+    await pushOne(alice, createStay(tripId, uuidv7()));
+    const before = (await pull(app, alice.token, '?cursor=0')).json();
+    const cursor = before.nextCursor as number;
+
+    await pushOne(
+      alice,
+      makeMutation({ entity: 'trips', entityId: tripId, op: 'delete', baseVersion: 1, patch: {} }),
+    );
+
+    const { changes } = (await pull(app, alice.token, `?cursor=${cursor}`)).json();
+    const entities = (changes as { entity: string }[]).map((c) => c.entity).sort();
+    expect(entities).toEqual(
+      ['destinations', 'itinerary_items', 'stays', 'transport', 'trip_days', 'trips'].sort(),
+    );
+    for (const change of changes as { row: { deleted_at: string | null; version: number } }[]) {
+      expect(change.row.deleted_at).toEqual(expect.any(String));
+      expect(change.row.version).toBe(2);
+    }
+  });
+
   it('removing a day moves its transport item to ideas and keeps the detail and stays alive', async () => {
     const { tripId, dayId, itemId } = await setupTripWithTransportItem(alice);
     await pushOne(alice, createTransport(tripId, itemId));

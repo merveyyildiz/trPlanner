@@ -19,6 +19,7 @@ import {
   rewriteOutboxEntry,
   updateOutboxError,
 } from '@/features/trips/outbox-repository';
+import { restoreTripChildren } from '@/features/trips/trip-cascade';
 import {
   applyPullChangesWithin,
   setServerVersion,
@@ -255,6 +256,11 @@ async function settleConflict(
     }
     // The local row shows the server copy; contested fields come back only if the user picks them.
     await upsertWireRow(tx, entity, { ...theirs, ...keptPatch });
+    if (type === 'edit_vs_delete' && entry.entity === 'trips') {
+      // The trip is live again, so its children (hidden only locally by my delete, stamped with the
+      // delete's created_at) must be too: an empty-looking trip invites edits that duplicate days.
+      await restoreTripChildren(tx, entry.entity_id, entry.created_at);
+    }
     if (isDeleteConflict) {
       await rebaseOutboxForEntity(tx, entry.entity, entry.entity_id, entry.id, theirsVersion);
       await removeFromOutbox(tx, entry.id);

@@ -15,6 +15,7 @@ import {
   softDeleteTripDay,
   upsertWireRow,
 } from '@/features/trips/trip-repository';
+import { addToOutbox } from '@/features/trips/outbox-repository';
 import type { ConflictEntry } from '@/features/trips/trip-types';
 
 import { pairedFieldGroups } from './paired-fields';
@@ -198,6 +199,8 @@ async function resolveRecord(
     ) {
       await restoreTransportDetail(tx, entityId);
     }
+    // A kept trip needs nothing here: its children were already restored when the conflict was
+    // detected (sync-engine settleConflict), so trip and children were visible together all along.
     return;
   }
   const version = typeof row.version === 'number' ? row.version : 0;
@@ -228,6 +231,22 @@ async function resolveRecord(
         const unreachable: never = entity;
         return unreachable;
       }
+    }
+    if (entity === 'trips') {
+      // Appended, never folded into an older entry (as in deleteTrip): the delete keeps `now` as
+      // its created_at, the stamp a later conflict uses to find the children this call just hid.
+      await addToOutbox(tx, {
+        id: randomUUID(),
+        mutation_id: randomUUID(),
+        entity,
+        entity_id: entityId,
+        op: 'delete',
+        patch: '{}',
+        base_version: version,
+        base_snapshot: '{}',
+        created_at: now,
+      });
+      return;
     }
     await queue(tx, entity, entityId, 'delete', {}, version, {}, now);
     return;

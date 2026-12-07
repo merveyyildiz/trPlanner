@@ -608,20 +608,13 @@ describe('rule 3d: a trip-date change that removes days', () => {
 });
 
 describe('deleteTrip', () => {
-  it('tombstones items and queues item deletes before the days and the trip', async () => {
+  it('tombstones items locally and queues only the trip delete', async () => {
     const a = await add('A');
     await markAllSynced();
     await deleteTrip(db, tripId);
 
     expect(await getItemById(db, a)).toBeNull();
     const deletes = (await getOutboxEntries(db)).filter((e) => e.op === 'delete');
-    expect(deletes.map((e) => e.entity)).toEqual([
-      'itinerary_items',
-      'trip_days',
-      'trip_days',
-      'trip_days',
-      'destinations',
-      'trips',
-    ]);
+    expect(deletes.map((e) => e.entity)).toEqual(['trips']);
   });
 });

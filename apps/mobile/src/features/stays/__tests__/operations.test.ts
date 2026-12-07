@@ -184,15 +184,11 @@ describe('deleteStay and trip delete', () => {
     expect(await outbox()).toEqual([{ entity: 'stays', op: 'delete', patch: {} }]);
   });
 
-  it('a trip delete queues stay tombstones before the trip', async () => {
+  it('a trip delete hides the stay locally and queues only the trip delete', async () => {
     const id = await hotel();
     await markSynced();
     await deleteTrip(db, tripId);
-    const entries = await outbox();
-    const stayIndex = entries.findIndex((e) => e.entity === 'stays');
-    const tripIndex = entries.findIndex((e) => e.entity === 'trips');
-    expect(stayIndex).toBeGreaterThanOrEqual(0);
-    expect(stayIndex).toBeLessThan(tripIndex);
+    expect((await outbox()).map((e) => e.entity)).toEqual(['trips']);
     const row = await db.getFirstAsync<{ deleted_at: string | null }>(
       'SELECT deleted_at FROM stays WHERE id = ?',
       id,
