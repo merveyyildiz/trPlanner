@@ -65,7 +65,8 @@ export interface MovedTimes extends ItemTimes {
   dstAdjusted: boolean;
 }
 
-function dayDelta(from: string, to: string): number {
+/** Whole calendar days from `from` to `to` (both `YYYY-MM-DD`); negative when `to` is earlier. */
+export function dayDelta(from: string, to: string): number {
   const [fy, fm, fd] = from.split('-').map(Number) as [number, number, number];
   const [ty, tm, td] = to.split('-').map(Number) as [number, number, number];
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);

@@ -7,6 +7,8 @@ import {
 } from '@trplanner/shared';
 import type { Db } from '../../db/types.js';
 import { itineraryItemApplier } from '../itinerary/apply.js';
+import { stayApplier } from '../stays/apply.js';
+import { transportApplier } from '../transport/apply.js';
 import { destinationApplier, tripApplier, tripDayApplier } from '../trips/apply.js';
 import { MutationRejected, type ApplyContext, type EntityApplier } from './runner.js';
 
@@ -14,8 +16,10 @@ import { MutationRejected, type ApplyContext, type EntityApplier } from './runne
 export const ENTITY_APPLIERS: Record<SyncEntity, EntityApplier> = {
   trips: tripApplier,
   destinations: destinationApplier,
+  stays: stayApplier,
   trip_days: tripDayApplier,
   itinerary_items: itineraryItemApplier,
+  transport: transportApplier,
 };
 
 export async function applyMutation(

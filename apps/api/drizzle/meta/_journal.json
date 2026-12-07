@@ -29,6 +29,13 @@
       "when": 1795100635856,
       "tag": "0003_itinerary_items",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795178031002,
+      "tag": "0004_transport_stays",
+      "breakpoints": true
     }
   ]
 }

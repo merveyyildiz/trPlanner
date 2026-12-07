@@ -9,6 +9,8 @@ import {
   passwordResets,
   processedMutations,
   refreshTokens,
+  stays,
+  transport,
   tripDays,
   trips,
   userSyncState,
@@ -28,11 +30,13 @@ export async function assertConnectedToTestDb(): Promise<void> {
   assertTestDatabaseName(name);
 }
 
-// Children before parents: itinerary_items/trip_days/destinations reference trips with no ON DELETE CASCADE.
+// Children before parents: transport/itinerary_items/stays/trip_days/destinations reference their parents with no ON DELETE CASCADE.
 export async function cleanDb(): Promise<void> {
   const db = getDb();
   await assertConnectedToTestDb();
   await db.delete(processedMutations);
+  await db.delete(transport);
+  await db.delete(stays);
   await db.delete(itineraryItems);
   await db.delete(tripDays);
   await db.delete(destinations);
@@ -147,6 +151,38 @@ export function createItem(
       kind: 'activity',
       title: 'Colosseum',
       sort_key: 'a0',
+      ...patch,
+    },
+  });
+}
+
+// A transport detail row: its id (entityId) is the id of the transport item it belongs to.
+export function createTransport(
+  tripId: string,
+  itemId: string,
+  patch: Record<string, unknown> = {},
+): Mutation {
+  return makeMutation({
+    entity: 'transport',
+    entityId: itemId,
+    patch: { trip_id: tripId, mode: 'flight', ...patch },
+  });
+}
+
+export function createStay(
+  tripId: string,
+  entityId = uuidv7(),
+  patch: Record<string, unknown> = {},
+): Mutation {
+  return makeMutation({
+    entity: 'stays',
+    entityId,
+    patch: {
+      trip_id: tripId,
+      name: 'Hotel Astoria',
+      timezone: 'Europe/Budapest',
+      check_in_date: '2026-05-12',
+      check_out_date: '2026-05-16',
       ...patch,
     },
   });

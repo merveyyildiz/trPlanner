@@ -5,6 +5,7 @@ import {
   itemTimingIssue,
 } from '@trplanner/shared';
 import type { ItineraryItemRow } from '../../db/schema.js';
+import { tombstoneTransportOfItem } from '../transport/apply.js';
 import { findDay, findTrip } from '../trips/lookup.js';
 import {
   baseWire,
@@ -139,16 +140,20 @@ const itemSpec: EntitySpec<ItineraryItemRow, ItineraryItemCreatePatch, Itinerary
     );
   },
 
+  // The transport detail (same id) is tombstoned in the same transaction so its delete syncs too.
   async remove(ctx, current) {
+    const deletedAt = new Date();
     const serverSeq = await ctx.allocateSeq();
-    return repo.updateItem(
+    const row = await repo.updateItem(
       ctx.db,
       ctx.userId,
       current.id,
       current.version,
-      { deletedAt: new Date() },
+      { deletedAt },
       serverSeq,
     );
+    if (row) await tombstoneTransportOfItem(ctx, current.id, deletedAt);
+    return row;
   },
 };
 

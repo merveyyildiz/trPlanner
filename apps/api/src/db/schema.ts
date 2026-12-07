@@ -279,6 +279,127 @@ export const itineraryItems = pgTable(
   ],
 );
 
+// ADR 0018. 1:1 detail of an itinerary item of kind `transport`: the PK is the item's id, so the
+// primary key enforces the 1:1. Times live on the item (start_* departure, end_* arrival). Every
+// detail column is optional for every mode; the mode-specific field set is presentation only.
+export const transport = pgTable(
+  'transport',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .references(() => itineraryItems.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id),
+    mode: text('mode').notNull(),
+    carrier: text('carrier'),
+    number: text('number'),
+    fromName: text('from_name'),
+    toName: text('to_name'),
+    fromCode: text('from_code'),
+    toCode: text('to_code'),
+    terminal: text('terminal'),
+    gate: text('gate'),
+    platform: text('platform'),
+    coach: text('coach'),
+    seat: text('seat'),
+    travelClass: text('travel_class'),
+    version: integer('version').notNull().default(1),
+    serverSeq: bigint('server_seq', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('transport_user_id_idx').on(t.userId),
+    index('transport_trip_id_idx').on(t.tripId),
+    index('transport_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('transport_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
+    check(
+      'transport_mode_check',
+      sql`${t.mode} IN ('flight', 'train', 'bus', 'ferry', 'car', 'other')`,
+    ),
+    check('transport_carrier_length_check', sql`char_length(${t.carrier}) <= 100`),
+    check('transport_number_length_check', sql`char_length(${t.number}) <= 50`),
+    check('transport_from_name_length_check', sql`char_length(${t.fromName}) <= 200`),
+    check('transport_to_name_length_check', sql`char_length(${t.toName}) <= 200`),
+    check('transport_from_code_format_check', sql`${t.fromCode} ~ '^[A-Z0-9]{2,8}$'`),
+    check('transport_to_code_format_check', sql`${t.toCode} ~ '^[A-Z0-9]{2,8}$'`),
+    check('transport_terminal_length_check', sql`char_length(${t.terminal}) <= 50`),
+    check('transport_gate_length_check', sql`char_length(${t.gate}) <= 50`),
+    check('transport_platform_length_check', sql`char_length(${t.platform}) <= 50`),
+    check('transport_coach_length_check', sql`char_length(${t.coach}) <= 50`),
+    check('transport_seat_length_check', sql`char_length(${t.seat}) <= 50`),
+    check('transport_travel_class_length_check', sql`char_length(${t.travelClass}) <= 50`),
+  ],
+);
+
+// ADR 0018. Only the stay is stored; check-in/out rows and the "staying at" band are derived. A
+// stay is independent of trip days (removing a day never deletes it) and carries one IANA zone.
+export const stays = pgTable(
+  'stays',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id),
+    name: text('name').notNull(),
+    address: text('address'),
+    timezone: text('timezone').notNull(),
+    checkInDate: date('check_in_date', { mode: 'string' }).notNull(),
+    checkInTime: text('check_in_time'),
+    checkOutDate: date('check_out_date', { mode: 'string' }).notNull(),
+    checkOutTime: text('check_out_time'),
+    bookingRef: text('booking_ref'),
+    bookingUrl: text('booking_url'),
+    costMinor: bigint('cost_minor', { mode: 'number' }),
+    costCurrency: char('cost_currency', { length: 3 }),
+    version: integer('version').notNull().default(1),
+    serverSeq: bigint('server_seq', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('stays_user_id_idx').on(t.userId),
+    index('stays_trip_id_idx').on(t.tripId),
+    index('stays_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('stays_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
+    index('stays_trip_id_check_in_date_idx')
+      .on(t.tripId, t.checkInDate)
+      .where(sql`${t.deletedAt} IS NULL`),
+    check('stays_name_length_check', sql`char_length(${t.name}) BETWEEN 1 AND 200`),
+    check('stays_address_length_check', sql`char_length(${t.address}) <= 500`),
+    check('stays_dates_order_check', sql`${t.checkOutDate} > ${t.checkInDate}`),
+    check(
+      'stays_check_in_time_format_check',
+      sql`${t.checkInTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+    check(
+      'stays_check_out_time_format_check',
+      sql`${t.checkOutTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+    check('stays_cost_minor_check', sql`${t.costMinor} >= 0`),
+    check('stays_cost_currency_format_check', sql`${t.costCurrency} ~ '^[A-Z]{3}$'`),
+    check('stays_cost_pair_check', sql`(${t.costMinor} IS NULL) = (${t.costCurrency} IS NULL)`),
+    check('stays_booking_ref_length_check', sql`char_length(${t.bookingRef}) <= 100`),
+    check(
+      'stays_booking_url_check',
+      sql`char_length(${t.bookingUrl}) <= 2000 AND ${t.bookingUrl} ~ '^https?://'`,
+    ),
+  ],
+);
+
 // Idempotency ledger for POST /v1/sync/push: replaying a mutation_id returns the stored result.
 export const processedMutations = pgTable(
   'processed_mutations',
@@ -309,6 +430,8 @@ export type TripRow = typeof trips.$inferSelect;
 export type DestinationRow = typeof destinations.$inferSelect;
 export type TripDayRow = typeof tripDays.$inferSelect;
 export type ItineraryItemRow = typeof itineraryItems.$inferSelect;
+export type TransportRow = typeof transport.$inferSelect;
+export type StayRow = typeof stays.$inferSelect;
 export type ProcessedMutationRow = typeof processedMutations.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type PasswordResetRow = typeof passwordResets.$inferSelect;

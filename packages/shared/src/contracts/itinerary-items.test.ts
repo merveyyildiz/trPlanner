@@ -260,17 +260,32 @@ describe('itemTimingIssue', () => {
 });
 
 describe('sync registry', () => {
-  it('registers itinerary_items under trip_days and pushes it last', () => {
+  it('registers itinerary_items under trip_days', () => {
     expect(SYNC_ENTITY_REGISTRY.itinerary_items).toMatchObject({
       entity: 'itinerary_items',
       tableName: 'itinerary_items',
-      parent: 'trip_days',
+      parents: ['trip_days'],
     });
+  });
+
+  it('registers transport under itinerary_items and stays under trips', () => {
+    expect(SYNC_ENTITY_REGISTRY.transport.parents).toEqual(['itinerary_items']);
+    expect(SYNC_ENTITY_REGISTRY.stays.parents).toEqual(['trips']);
+  });
+
+  it('pushes parents before children in a fixed order', () => {
     expect(SYNC_ENTITIES_PUSH_ORDER).toEqual([
       'trips',
       'destinations',
+      'stays',
       'trip_days',
       'itinerary_items',
+      'transport',
     ]);
+    SYNC_ENTITIES_PUSH_ORDER.forEach((name, at) => {
+      for (const parent of SYNC_ENTITY_REGISTRY[name].parents) {
+        expect(SYNC_ENTITIES_PUSH_ORDER.indexOf(parent as typeof name)).toBeLessThan(at);
+      }
+    });
   });
 });

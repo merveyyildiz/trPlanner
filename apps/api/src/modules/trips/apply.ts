@@ -9,6 +9,8 @@ import {
 } from '@trplanner/shared';
 import type { DestinationRow, TripDayRow, TripRow } from '../../db/schema.js';
 import { moveItemsToIdeas, tombstoneItemsOfTrip } from '../itinerary/apply.js';
+import { tombstoneStaysOfTrip } from '../stays/apply.js';
+import { tombstoneTransportOfTrip } from '../transport/apply.js';
 import {
   baseWire,
   invalid,
@@ -158,8 +160,11 @@ const tripSpec: EntitySpec<TripRow, TripCreatePatch, TripUpdatePatch> = {
         await ctx.allocateSeq(),
       );
     }
-    // Items go before their days so no live item ever points at a tombstoned day.
+    await tombstoneStaysOfTrip(ctx, current.id, deletedAt);
+    // Items go before their days so no live item ever points at a tombstoned day; transport
+    // details follow their items.
     await tombstoneItemsOfTrip(ctx, current.id, deletedAt);
+    await tombstoneTransportOfTrip(ctx, current.id, deletedAt);
     for (const day of await repo.findDaysByTrip(ctx.db, ctx.userId, current.id)) {
       await repo.updateDay(
         ctx.db,

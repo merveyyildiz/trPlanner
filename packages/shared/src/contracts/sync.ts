@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { ItineraryItemCreatePatch, ItineraryItemUpdatePatch } from './itinerary-items.js';
+import { StayCreatePatch, StayUpdatePatch } from './stays.js';
+import { TransportCreatePatch, TransportUpdatePatch } from './transport.js';
 import {
   DestinationCreatePatch,
   DestinationUpdatePatch,
@@ -20,40 +22,56 @@ export interface SyncEntityMeta {
   /** Wire name; equals the registry key and the PostgreSQL table name. */
   readonly entity: string;
   readonly tableName: string;
-  /** Entity that must exist first; drives push ordering (parents before children). */
-  readonly parent: string | null;
+  /** Entities that must exist first (may be several); drives push ordering, parents before children. */
+  readonly parents: readonly string[];
   readonly createSchema: z.ZodType;
   readonly updateSchema: z.ZodType;
 }
 
+// Key order is the canonical push/pull order and must keep every parent before its children.
 export const SYNC_ENTITY_REGISTRY = {
   trips: {
     entity: 'trips',
     tableName: 'trips',
-    parent: null,
+    parents: [],
     createSchema: TripCreatePatch,
     updateSchema: TripUpdatePatch,
   },
   destinations: {
     entity: 'destinations',
     tableName: 'destinations',
-    parent: 'trips',
+    parents: ['trips'],
     createSchema: DestinationCreatePatch,
     updateSchema: DestinationUpdatePatch,
+  },
+  stays: {
+    entity: 'stays',
+    tableName: 'stays',
+    parents: ['trips'],
+    createSchema: StayCreatePatch,
+    updateSchema: StayUpdatePatch,
   },
   trip_days: {
     entity: 'trip_days',
     tableName: 'trip_days',
-    parent: 'destinations',
+    parents: ['destinations'],
     createSchema: TripDayCreatePatch,
     updateSchema: TripDayUpdatePatch,
   },
   itinerary_items: {
     entity: 'itinerary_items',
     tableName: 'itinerary_items',
-    parent: 'trip_days',
+    parents: ['trip_days'],
     createSchema: ItineraryItemCreatePatch,
     updateSchema: ItineraryItemUpdatePatch,
+  },
+  // 1:1 detail of an itinerary item: its id equals the item's id (ADR 0018).
+  transport: {
+    entity: 'transport',
+    tableName: 'transport',
+    parents: ['itinerary_items'],
+    createSchema: TransportCreatePatch,
+    updateSchema: TransportUpdatePatch,
   },
 } as const satisfies Record<string, SyncEntityMeta>;
 
@@ -67,13 +85,15 @@ export function getSyncEntityMeta(entity: SyncEntity): SyncEntityMeta {
   return SYNC_ENTITY_REGISTRY[entity];
 }
 
-/** Entities ordered so every parent precedes its children (trips, destinations, trip_days, itinerary_items). */
+/**
+ * Entities ordered so every parent precedes its children: trips, destinations, stays, trip_days,
+ * itinerary_items, transport (depth-first over `parents`, in registry key order).
+ */
 export const SYNC_ENTITIES_PUSH_ORDER: readonly SyncEntity[] = (() => {
   const ordered: SyncEntity[] = [];
   const visit = (name: SyncEntity): void => {
     if (ordered.includes(name)) return;
-    const parent = SYNC_ENTITY_REGISTRY[name].parent;
-    if (parent !== null) visit(parent as SyncEntity);
+    SYNC_ENTITY_REGISTRY[name].parents.forEach((parent) => visit(parent as SyncEntity));
     ordered.push(name);
   };
   SYNC_ENTITY_NAMES.forEach(visit);
