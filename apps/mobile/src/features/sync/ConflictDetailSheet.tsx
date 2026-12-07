@@ -165,6 +165,9 @@ export function ConflictDetailSheet({
   let content: ReactNode = null;
   if (group !== null && recordConflict !== undefined) {
     const remoteDeleted = recordConflict.conflict_type === 'delete_vs_edit';
+    // A transport detail cannot be restored on its own (its id is its item's); restoring the item
+    // carries it. So only the delete is offered here.
+    const detailOnly = remoteDeleted && group.entity === 'transport';
     content = (
       <>
         <Text variant="bodyLarge">
@@ -172,18 +175,20 @@ export function ConflictDetailSheet({
             ? 'Bu kayıt başka cihazda silindi.'
             : 'Bu kayıt başka cihazda düzenlendi, sen ise sildin.'}
         </Text>
-        {remoteDeleted ? (
+        {remoteDeleted && !detailOnly ? (
           <Text variant="bodyMedium" tone="textMuted">
             Geri yüklersen kayıt, düzenlemelerinle birlikte yeni bir kopya olarak eklenir.
           </Text>
         ) : null}
         <View style={{ gap: theme.space.sm }}>
-          <Button
-            label={remoteDeleted ? 'Düzenlemelerimle geri yükle' : 'Yine de sil'}
-            variant={remoteDeleted ? 'primary' : 'secondary'}
-            loading={busy}
-            onPress={() => void submit({ [RECORD_RESOLUTION_KEY]: 'mine' })}
-          />
+          {detailOnly ? null : (
+            <Button
+              label={remoteDeleted ? 'Düzenlemelerimle geri yükle' : 'Yine de sil'}
+              variant={remoteDeleted ? 'primary' : 'secondary'}
+              loading={busy}
+              onPress={() => void submit({ [RECORD_RESOLUTION_KEY]: 'mine' })}
+            />
+          )}
           <Button
             label={remoteDeleted ? 'Silmeyi kabul et' : 'Güncel hali koru'}
             variant="secondary"

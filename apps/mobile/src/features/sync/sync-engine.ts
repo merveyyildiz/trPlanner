@@ -378,37 +378,53 @@ export async function pushOutbox(
 }
 
 export async function pullChanges(db: SQLiteDatabase, client: ApiClient): Promise<PullResult> {
-  let pulled = 0;
+  const startCursor = await getCursor(db);
+  let cursor = startCursor;
+  const collected: SyncPullResponse['changes'] = [];
+  let complete = false;
+
+  // Fetch every page before touching SQLite: foreign keys are only deferred inside one
+  // transaction, and a child can sit on an earlier page than its parent (the parent was edited
+  // later, so it has a higher server_seq). Nothing is held open across the network calls, and a
+  // failed fetch leaves rows and cursor untouched, so a retry starts clean.
   for (let page = 0; page < MAX_PULL_PAGES; page += 1) {
-    const cursor = await getCursor(db);
     const response = await client.getAuth<unknown>(
       `/sync/pull?cursor=${cursor}&limit=${PULL_PAGE_SIZE}`,
     );
     if ('error' in response) {
-      return { pulled, error: response.error };
+      return { pulled: 0, error: response.error };
     }
     const parsed = SyncPullResponse.safeParse(response.data);
     if (!parsed.success) {
-      return { pulled, error: unexpectedResponse() };
+      return { pulled: 0, error: unexpectedResponse() };
     }
     const { changes, nextCursor, hasMore } = parsed.data;
-
-    // The cursor moves in the same transaction as the rows, so a crash can only repeat a page.
-    await runInTransaction(db, async (tx) => {
-      await applyPullChangesWithin(tx, changes);
-      if (nextCursor > cursor) {
-        await setCursor(tx, nextCursor);
-      }
-    });
-    pulled += changes.length;
-    if (changes.length > 0) {
-      emitDataChanged();
+    collected.push(...changes);
+    const advanced = nextCursor > cursor;
+    if (advanced) {
+      cursor = nextCursor;
     }
-    if (!hasMore || nextCursor <= cursor) {
+    if (!hasMore || !advanced) {
+      complete = true;
       break;
     }
   }
-  return { pulled, error: null };
+  if (!complete) {
+    // Applying a partial set could split a child from its parent again; try again next run.
+    return { pulled: 0, error: unexpectedResponse() };
+  }
+
+  // Rows and the final cursor commit together, so a crash can only repeat the whole pull.
+  await runInTransaction(db, async (tx) => {
+    await applyPullChangesWithin(tx, collected);
+    if (cursor > startCursor) {
+      await setCursor(tx, cursor);
+    }
+  });
+  if (collected.length > 0) {
+    emitDataChanged();
+  }
+  return { pulled: collected.length, error: null };
 }
 
 export async function runSync(db: SQLiteDatabase, client: ApiClient): Promise<SyncResult> {

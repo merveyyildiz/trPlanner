@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { makeItem, ROME, timed } from '@/test-utils/itinerary-fixtures';
 import { ThemeProvider } from '@/ui/theme';
 
+import type { DayRow } from '../day-timeline';
 import { TimelineList, type TimelineListProps } from '../components/TimelineList';
 import { TimelineRow } from '../components/TimelineRow';
 import { buildRowViews } from '../timeline-model';
@@ -47,14 +48,15 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' },
 }));
 
-type Props = Partial<TimelineListProps> & { items: ItineraryItem[] };
+type Props = Partial<Omit<TimelineListProps, 'rows'>> & { items: ItineraryItem[] };
 
-function renderList(props: Props) {
+function renderList({ items, ...props }: Props) {
   const onReorder = jest.fn().mockResolvedValue(undefined);
   const onReorderError = jest.fn();
   const utils = render(
     <ThemeProvider scheme="light">
       <TimelineList
+        rows={items.map((item): DayRow => ({ kind: 'stored', item }))}
         mode="day"
         dayTz={ROME}
         onOpen={jest.fn()}

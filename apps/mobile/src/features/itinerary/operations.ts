@@ -21,6 +21,7 @@ import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
 import { enqueue, parseOrThrow, ValidationError } from '@/features/trips/mutation-helpers';
 import { getTripById, getTripDayById } from '@/features/trips/trip-repository';
+import { tombstoneTransportDetail } from '@/features/transport/cascade';
 
 import {
   getIdeasByTripId,
@@ -113,7 +114,7 @@ async function homeDayId(tx: Tx, item: ItineraryItem): Promise<string | null> {
 }
 
 /** Where an item with these times goes among `siblings`: timed after its chronological peer. */
-function placementKey(
+export function placementKey(
   siblings: readonly ItineraryItem[],
   times: { start_local: string | null; start_tz: string | null },
 ): string {
@@ -179,7 +180,7 @@ export async function createItem(db: SQLiteDatabase, input: CreateItemInput): Pr
  * Writes `next` over `current` as one update mutation. Pairs (time+zone, cost+currency) are sent
  * whole when either half changed, as the server requires. Returns false if nothing changed.
  */
-async function writeItemChange(
+export async function writeItemChange(
   tx: Tx,
   current: ItineraryItem,
   next: ItineraryItem,
@@ -295,6 +296,9 @@ export async function updateItem(
         next.end_tz = input.endLocal === null ? null : (current.end_tz ?? zone);
       }
     }
+    // A kind change away from transport leaves the detail untouched on purpose: the ACTIVE join
+    // hides it while the item is not a transport, and a conflicted kind change must never have
+    // destroyed it. Switching back to transport shows it again.
     return writeItemChange(tx, current, next, now);
   });
   if (changed) {
@@ -326,6 +330,8 @@ export async function deleteItem(db: SQLiteDatabase, id: string): Promise<void> 
     if (item === null) {
       return false;
     }
+    // Local-only: the server cascades the item delete to its detail (see cascade.ts).
+    await tombstoneTransportDetail(tx, id, now);
     await softDeleteItem(tx, id, now);
     await enqueue(tx, {
       entity: 'itinerary_items',

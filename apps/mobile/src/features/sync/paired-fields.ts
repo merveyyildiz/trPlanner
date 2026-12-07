@@ -7,6 +7,7 @@ const PAIRED_FIELDS: Record<string, readonly (readonly string[])[]> = {
     ['end_local', 'end_tz'],
     ['cost_minor', 'cost_currency'],
   ],
+  stays: [['cost_minor', 'cost_currency']],
 };
 
 export function pairedFieldGroups(entity: string): readonly (readonly string[])[] {

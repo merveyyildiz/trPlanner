@@ -2,9 +2,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { migrateLegacyItems } from './migrations/items-to-itinerary';
 
-// SCHEMA_V1..V3 are exported only so upgrade tests can build a legacy database.
+// SCHEMA_V1..V4 are exported only so upgrade tests can build a legacy database.
 // Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const SCHEMA_V1 = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -138,7 +138,7 @@ export const SCHEMA_V3 = `
 
 // ADR 0012. Mirrors PostgreSQL `itinerary_items` without user_id (one signed-in user per local
 // DB) plus the same CHECK constraints, so a bad write fails locally instead of at push time.
-const SCHEMA_V4 = `
+export const SCHEMA_V4 = `
   CREATE TABLE IF NOT EXISTS itinerary_items (
     id TEXT PRIMARY KEY NOT NULL,
     trip_id TEXT NOT NULL REFERENCES trips(id),
@@ -175,6 +175,70 @@ const SCHEMA_V4 = `
     ON itinerary_items(trip_id, sort_key) WHERE day_id IS NULL AND deleted_at IS NULL;
 `;
 
+const TIME_GLOB = "'[0-2][0-9]:[0-5][0-9]'";
+const DATE_GLOB = "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
+// 2-8 characters, uppercase letters and digits only (GLOB has no quantifiers).
+const codeCheck = (column: string): string =>
+  `CHECK(${column} IS NULL OR (length(${column}) BETWEEN 2 AND 8 AND ${column} NOT GLOB '*[^A-Z0-9]*'))`;
+const maxLength = (column: string, max: number): string =>
+  `CHECK(${column} IS NULL OR length(${column}) <= ${max})`;
+
+// ADR 0018. Mirrors PostgreSQL `stays` and `transport` without user_id, with the same CHECKs.
+// `transport.id` IS the itinerary item's id (1:1 detail), so the primary key enforces 1:1.
+const SCHEMA_V5 = `
+  CREATE TABLE IF NOT EXISTS stays (
+    id TEXT PRIMARY KEY NOT NULL,
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    name TEXT NOT NULL CHECK(length(name) >= 1 AND length(name) <= 200),
+    address TEXT ${maxLength('address', 500)},
+    timezone TEXT NOT NULL,
+    check_in_date TEXT NOT NULL CHECK(check_in_date GLOB ${DATE_GLOB}),
+    check_in_time TEXT CHECK(check_in_time IS NULL OR (check_in_time GLOB ${TIME_GLOB} AND check_in_time <= '23:59')),
+    check_out_date TEXT NOT NULL CHECK(check_out_date GLOB ${DATE_GLOB}),
+    check_out_time TEXT CHECK(check_out_time IS NULL OR (check_out_time GLOB ${TIME_GLOB} AND check_out_time <= '23:59')),
+    booking_ref TEXT ${maxLength('booking_ref', 100)},
+    booking_url TEXT CHECK(booking_url IS NULL OR (length(booking_url) <= 2000 AND (booking_url LIKE 'http://%' OR booking_url LIKE 'https://%'))),
+    cost_minor INTEGER CHECK(cost_minor IS NULL OR cost_minor >= 0),
+    cost_currency TEXT CHECK(cost_currency IS NULL OR cost_currency GLOB '[A-Z][A-Z][A-Z]'),
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    CHECK(check_out_date > check_in_date),
+    CHECK((cost_minor IS NULL) = (cost_currency IS NULL))
+  );
+  CREATE INDEX IF NOT EXISTS stays_server_seq_idx ON stays(server_seq);
+  CREATE INDEX IF NOT EXISTS stays_trip_id_idx ON stays(trip_id);
+  CREATE INDEX IF NOT EXISTS stays_trip_id_check_in_date_idx
+    ON stays(trip_id, check_in_date) WHERE deleted_at IS NULL;
+
+  CREATE TABLE IF NOT EXISTS transport (
+    id TEXT PRIMARY KEY NOT NULL REFERENCES itinerary_items(id),
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    mode TEXT NOT NULL CHECK(mode IN ('flight', 'train', 'bus', 'ferry', 'car', 'other')),
+    carrier TEXT ${maxLength('carrier', 100)},
+    number TEXT ${maxLength('number', 50)},
+    from_name TEXT ${maxLength('from_name', 200)},
+    to_name TEXT ${maxLength('to_name', 200)},
+    from_code TEXT ${codeCheck('from_code')},
+    to_code TEXT ${codeCheck('to_code')},
+    terminal TEXT ${maxLength('terminal', 50)},
+    gate TEXT ${maxLength('gate', 50)},
+    platform TEXT ${maxLength('platform', 50)},
+    coach TEXT ${maxLength('coach', 50)},
+    seat TEXT ${maxLength('seat', 50)},
+    travel_class TEXT ${maxLength('travel_class', 50)},
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS transport_server_seq_idx ON transport(server_seq);
+  CREATE INDEX IF NOT EXISTS transport_trip_id_idx ON transport(trip_id);
+`;
+
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   // Connection settings must be applied outside the migration transaction.
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -207,6 +271,10 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
       // Copy first, drop last: the old table is only removed once every row is safely migrated.
       await migrateLegacyItems(db);
       await db.execAsync('DROP TABLE IF EXISTS items');
+    }
+    if (version < 5) {
+      // Purely additive: no existing row or outbox entry is touched.
+      await db.execAsync(SCHEMA_V5);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

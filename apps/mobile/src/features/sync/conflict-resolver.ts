@@ -5,6 +5,9 @@ import { SyncEntity, getSyncEntityMeta } from '@trplanner/shared';
 import { softDeleteItem } from '@/features/itinerary/repository';
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
+import { softDeleteStay } from '@/features/stays/repository';
+import { restoreTransportDetail, tombstoneTransportDetail } from '@/features/transport/cascade';
+import { softDeleteTransport } from '@/features/transport/repository';
 import { coalesceOutboxEntry } from '@/features/trips/outbox-repository';
 import {
   softDeleteDestination,
@@ -32,6 +35,8 @@ const TABLES: Record<SyncEntity, string> = {
   destinations: 'destinations',
   trip_days: 'trip_days',
   itinerary_items: 'itinerary_items',
+  stays: 'stays',
+  transport: 'transport',
 };
 
 // Columns accepted by each entity's create patch; a restored copy is built from exactly these.
@@ -56,6 +61,36 @@ const CREATE_FIELDS: Record<SyncEntity, readonly string[]> = {
     'booking_ref',
     'booking_url',
     'sort_key',
+  ],
+  stays: [
+    'trip_id',
+    'name',
+    'address',
+    'timezone',
+    'check_in_date',
+    'check_in_time',
+    'check_out_date',
+    'check_out_time',
+    'booking_ref',
+    'booking_url',
+    'cost_minor',
+    'cost_currency',
+  ],
+  transport: [
+    'trip_id',
+    'mode',
+    'carrier',
+    'number',
+    'from_name',
+    'to_name',
+    'from_code',
+    'to_code',
+    'terminal',
+    'gate',
+    'platform',
+    'coach',
+    'seat',
+    'travel_class',
   ],
 };
 
@@ -152,7 +187,17 @@ async function resolveRecord(
 ): Promise<void> {
   const row = await readRow(tx, entity, entityId);
   if (row === null || choice === 'theirs') {
-    // Accepting the other side needs no change: the local row already is the server copy.
+    // Accepting the other side needs no change: the local row already is the server copy. The one
+    // exception is a transport item kept after my delete: its detail was tombstoned locally only
+    // (no delete was sent), so it comes back with the item.
+    if (
+      row !== null &&
+      entity === 'itinerary_items' &&
+      conflict.conflict_type === 'edit_vs_delete' &&
+      row.deleted_at === null
+    ) {
+      await restoreTransportDetail(tx, entityId);
+    }
     return;
   }
   const version = typeof row.version === 'number' ? row.version : 0;
@@ -169,7 +214,15 @@ async function resolveRecord(
         await softDeleteTripDay(tx, entityId, now);
         break;
       case 'itinerary_items':
+        // Local-only detail tombstone, as everywhere else a transport item is deleted.
+        await tombstoneTransportDetail(tx, entityId, now);
         await softDeleteItem(tx, entityId, now);
+        break;
+      case 'stays':
+        await softDeleteStay(tx, entityId, now);
+        break;
+      case 'transport':
+        await softDeleteTransport(tx, entityId, now);
         break;
       default: {
         const unreachable: never = entity;
@@ -182,6 +235,11 @@ async function resolveRecord(
 
   // Restore: the server has no un-delete operation (an update on a tombstone is always answered
   // with `conflict`), so the record comes back as a new copy carrying the user's edits.
+  if (entity === 'transport') {
+    // A detail's id must equal its item's id, so it cannot come back as a fresh copy and the
+    // server cannot un-delete it. The transaction rolls back and the conflict stays for "theirs".
+    throw new Error('Kayıt geri yüklenemedi.');
+  }
   const edits = asRecord(parseConflictValue(conflict.my_value));
   const source: Row = { ...row, ...edits };
   const createPatch: Row = {};
@@ -203,6 +261,52 @@ async function resolveRecord(
     deleted_at: null,
   });
   await queue(tx, entity, newId, 'create', asRecord(checked.data), 0, {}, now);
+  if (entity === 'itinerary_items' && createPatch.kind === 'transport') {
+    await restoreDetailCopy(tx, entityId, newId, now);
+  }
+}
+
+/** The restored transport item keeps its detail: a copy under the new item id, queued after the item. */
+async function restoreDetailCopy(
+  tx: SQLiteDatabase,
+  oldId: string,
+  newId: string,
+  now: string,
+): Promise<void> {
+  const detail = await readRow(tx, 'transport', oldId);
+  if (detail === null) {
+    return;
+  }
+  // The user's own detail edits that conflicted live in separate `transport` conflicts. Restoring
+  // the item carries them into the copy (a pair's halves are always contested together, so the
+  // merge keeps pairs whole) and closes those conflicts: nothing is left that could only be
+  // answered with "theirs".
+  const mine: Row = {};
+  for (const conflict of await getConflictsForEntity(tx, 'transport', oldId)) {
+    if (conflict.conflict_type === 'field' && conflict.field_name !== null) {
+      mine[conflict.field_name] = parseConflictValue(conflict.my_value);
+    }
+  }
+  const source: Row = { ...detail, ...mine };
+  const createPatch: Row = {};
+  for (const field of CREATE_FIELDS.transport) {
+    createPatch[field] = source[field] ?? null;
+  }
+  await removeConflictsForEntity(tx, 'transport', oldId);
+  const checked = getSyncEntityMeta('transport').createSchema.safeParse(createPatch);
+  if (!checked.success) {
+    throw new Error('Kayıt geri yüklenemedi.');
+  }
+  await upsertWireRow(tx, 'transport', {
+    ...createPatch,
+    id: newId,
+    version: 0,
+    server_seq: 0,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+  await queue(tx, 'transport', newId, 'create', asRecord(checked.data), 0, {}, now);
 }
 
 /**

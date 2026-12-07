@@ -30,6 +30,8 @@ export type ItemFormModalProps = {
   item: ItineraryItem | null;
   context: FormContext;
   defaultCurrency: string;
+  /** Kind preselected when adding (the day's kind picker chose it). */
+  initialKind?: ItemKind;
   onSubmit: (input: UpdateItemInput) => Promise<void>;
   onClose: () => void;
 };
@@ -48,14 +50,17 @@ export function ItemFormModal({
   item,
   context,
   defaultCurrency,
+  initialKind,
   onSubmit,
   onClose,
 }: ItemFormModalProps) {
   const theme = useTheme();
   const initial = useMemo(
     () =>
-      item === null ? emptyFormValues(defaultCurrency) : valuesFromItem(item, defaultCurrency),
-    [item, defaultCurrency],
+      item === null
+        ? { ...emptyFormValues(defaultCurrency), kind: initialKind ?? 'activity' }
+        : valuesFromItem(item, defaultCurrency),
+    [item, defaultCurrency, initialKind],
   );
   const [values, setValues] = useState<ItemFormValues>(initial);
   const [touched, setTouched] = useState<ReadonlySet<FieldName>>(new Set());
@@ -181,8 +186,11 @@ export function ItemFormModal({
           <TextField
             label="Başlık"
             value={values.title}
-            onChangeText={(text) => set('title', text)}
-            onBlur={() => touch('title')}
+            // Same rule as the stay form: touched by typing, not by a blur on open.
+            onChangeText={(text) => {
+              set('title', text);
+              touch('title');
+            }}
             placeholder="Örn. Kolezyum turu"
             autoFocus={item === null}
             error={shown('title')}

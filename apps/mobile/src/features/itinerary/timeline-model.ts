@@ -61,7 +61,9 @@ function endView(item: ItineraryItem): { label: string | null; minutes: number |
   }
   const delta = dayDelta(dateOf(item.start_local) ?? '', dateOf(local) ?? '');
   if (explicit) {
-    return { label: delta > 0 ? `${time} +${delta}` : time, minutes };
+    // A transport can arrive on the previous local date (eastbound across the date line): `−1`.
+    const badge = delta === 0 ? '' : delta > 0 ? ` +${delta}` : ` −${Math.abs(delta)}`;
+    return { label: `${time}${badge}`, minutes };
   }
   return { label: delta > 0 ? `≈ ${time} +${delta}` : `≈ ${time}`, minutes };
 }

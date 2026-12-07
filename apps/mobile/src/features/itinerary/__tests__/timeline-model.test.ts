@@ -51,6 +51,23 @@ describe('buildRowViews', () => {
     expect(view).toMatchObject({ endLabel: '01:30 +1', durationLabel: '2 sa 30 dk' });
   });
 
+  it('marks an end on the previous local date with a typographic -1 (date line)', () => {
+    const [view] = buildRowViews(
+      [
+        makeItem({
+          id: 'a',
+          start_local: '2026-05-02T10:00',
+          start_tz: 'Pacific/Auckland',
+          end_local: '2026-05-01T20:00',
+          end_tz: 'Pacific/Honolulu',
+        }),
+      ],
+      'Pacific/Auckland',
+      'day',
+    );
+    expect(view?.endLabel).toBe('20:00 −1');
+  });
+
   it("labels the city when the item's zone differs from the day's zone", () => {
     const [view] = buildRowViews([timed('a', '09:30', { start_tz: 'Europe/Paris' })], ROME, 'day');
     expect(view?.zoneNote).toBe('Paris');

@@ -5,6 +5,10 @@ import { SYNC_COLUMNS, upsertSql, valuesOf } from '@/features/data/sql';
 import { runInTransaction } from '@/features/data/write-queue';
 import { upsertItem } from '@/features/itinerary/repository';
 import { ItineraryItemRowSchema } from '@/features/itinerary/types';
+import { upsertStay } from '@/features/stays/repository';
+import { StayRowSchema } from '@/features/stays/types';
+import { upsertTransport } from '@/features/transport/repository';
+import { TransportRowSchema } from '@/features/transport/types';
 
 import { hasPendingOutboxForEntity } from './outbox-repository';
 import {
@@ -91,6 +95,19 @@ export function getTripDayById(db: SQLiteDatabase, id: string): Promise<TripDay 
   );
 }
 
+/** The trip's live day for a calendar date (at most one: the unique index). */
+export function getDayByTripAndDate(
+  db: SQLiteDatabase,
+  tripId: string,
+  date: string,
+): Promise<TripDay | null> {
+  return db.getFirstAsync<TripDay>(
+    'SELECT * FROM trip_days WHERE trip_id = ? AND date = ? AND deleted_at IS NULL',
+    tripId,
+    date,
+  );
+}
+
 export async function getDestinationCounts(db: SQLiteDatabase): Promise<Record<string, number>> {
   const rows = await db.getAllAsync<{ trip_id: string; count: number }>(
     `SELECT trip_id, COUNT(*) AS count FROM destinations
@@ -106,6 +123,8 @@ export async function getMaxServerSeq(db: SQLiteDatabase): Promise<number> {
        UNION ALL SELECT MAX(server_seq) FROM destinations
        UNION ALL SELECT MAX(server_seq) FROM trip_days
        UNION ALL SELECT MAX(server_seq) FROM itinerary_items
+       UNION ALL SELECT MAX(server_seq) FROM stays
+       UNION ALL SELECT MAX(server_seq) FROM transport
      )`,
   );
   return row?.max_seq ?? 0;
@@ -150,6 +169,18 @@ export async function softDeleteTrip(db: SQLiteDatabase, id: string, now: string
     now,
     id,
   );
+  await db.runAsync(
+    'UPDATE stays SET deleted_at = ?, updated_at = ? WHERE trip_id = ? AND deleted_at IS NULL',
+    now,
+    now,
+    id,
+  );
+  await db.runAsync(
+    'UPDATE transport SET deleted_at = ?, updated_at = ? WHERE trip_id = ? AND deleted_at IS NULL',
+    now,
+    now,
+    id,
+  );
 }
 
 export async function softDeleteDestination(
@@ -183,6 +214,8 @@ const ENTITY_TABLE: Record<SyncEntity, string> = {
   destinations: 'destinations',
   trip_days: 'trip_days',
   itinerary_items: 'itinerary_items',
+  stays: 'stays',
+  transport: 'transport',
 };
 
 /** Records the server's version and cursor position for a row after an accepted mutation. */
@@ -216,6 +249,10 @@ export async function upsertWireRow(
       return upsertTripDay(db, TripDayRowSchema.parse(row));
     case 'itinerary_items':
       return upsertItem(db, ItineraryItemRowSchema.parse(row));
+    case 'stays':
+      return upsertStay(db, StayRowSchema.parse(row));
+    case 'transport':
+      return upsertTransport(db, TransportRowSchema.parse(row));
     default: {
       const unreachable: never = entity;
       return unreachable;

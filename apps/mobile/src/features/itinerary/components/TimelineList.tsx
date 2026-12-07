@@ -9,25 +9,45 @@ import ReorderableList, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { isOutOfOrder } from '@trplanner/shared';
 
+import {
+  buildTransportRowModel,
+  type TransportRowModel,
+} from '@/features/transport/transport-model';
+import type { TransportDetail } from '@/features/transport/types';
 import { Dialog, useTheme } from '@/ui';
 
 import {
+  storedItemsOf,
+  storedNeighboursOf,
+  type DayRow,
+  type DerivedRow as DerivedRowData,
+} from '../day-timeline';
+import {
   buildRowViews,
-  neighboursOf,
   outOfOrderMessage,
   type RowView,
   type TimelineMode,
 } from '../timeline-model';
 import type { DropNeighbours } from '../operations';
 import type { ItineraryItem } from '../types';
+import { DerivedTimelineRow, type DerivedExtras } from './DerivedRow';
 import { TimelineRow, type RowAction } from './TimelineRow';
 
 export type TimelineListProps = {
-  /** Rows exactly as stored: ordered by sort_key. The list never sorts them (AGENTS rule 2). */
-  items: readonly ItineraryItem[];
+  /**
+   * The day's rows: the user's stored items exactly as stored (sort_key order, never sorted here,
+   * AGENTS rule 2) with derived rows (arrivals, check-in/out) interleaved. Derived rows cannot be
+   * dragged, are skipped by move up/down and never take part in neighbour calculation.
+   */
+  rows: readonly DayRow[];
+  /** Transport details by item id, to render transport rows. */
+  transportByItemId?: Readonly<Record<string, TransportDetail>>;
+  /** Extra text for derived rows (booking code, address), keyed by the derived row id. */
+  derivedExtras?: Readonly<Record<string, DerivedExtras>>;
   mode: TimelineMode;
   dayTz: string;
   onOpen: (item: ItineraryItem) => void;
+  onOpenDerived?: (row: DerivedRowData) => void;
   /**
    * Writes one sort_key (one row, one outbox entry); `clearTime` removes the item's times in the
    * same write. Rejects when the write fails.
@@ -37,7 +57,7 @@ export type TimelineListProps = {
     neighbours: DropNeighbours,
     options: { clearTime: boolean },
   ) => Promise<void>;
-  /** Move to another day / ideas, edit, delete: owned by the screen. */
+  /** Move to another day / ideas, edit, delete, copy: owned by the screen. */
   onRowAction: (action: Exclude<RowAction, 'moveUp' | 'moveDown'>, item: ItineraryItem) => void;
   onReorderError: () => void;
   /** Called after a successful reorder so the screen can announce it ("3. sıraya taşındı"). */
@@ -58,9 +78,12 @@ function hapticLight(): void {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 }
 
+const rowKey = (row: DayRow): string => (row.kind === 'stored' ? row.item.id : row.row.rowId);
+
 type DraggableRowProps = {
   item: ItineraryItem;
   view: RowView;
+  transport: TransportRowModel | null;
   mode: TimelineMode;
   isFirst: boolean;
   isLast: boolean;
@@ -72,6 +95,7 @@ type DraggableRowProps = {
 const DraggableRow = memo(function DraggableRow({
   item,
   view,
+  transport,
   mode,
   isFirst,
   isLast,
@@ -83,6 +107,7 @@ const DraggableRow = memo(function DraggableRow({
     <TimelineRow
       item={item}
       view={view}
+      transport={transport}
       mode={mode}
       isFirst={isFirst}
       isLast={isLast}
@@ -94,10 +119,13 @@ const DraggableRow = memo(function DraggableRow({
 });
 
 export function TimelineList({
-  items,
+  rows,
+  transportByItemId,
+  derivedExtras,
   mode,
   dayTz,
   onOpen,
+  onOpenDerived,
   onReorder,
   onRowAction,
   onReorderError,
@@ -108,58 +136,95 @@ export function TimelineList({
   empty = null,
 }: TimelineListProps) {
   const theme = useTheme();
-  // Optimistic copy: the dropped row shows in its new slot at once; SQLite then confirms (items
-  // change) or the write fails and we snap back to `items`.
-  const [local, setLocal] = useState<readonly ItineraryItem[]>(items);
-  useEffect(() => setLocal(items), [items]);
+  // Optimistic copy: the dropped row shows in its new slot at once; SQLite then confirms (rows
+  // change) or the write fails and we snap back to `rows`.
+  const [local, setLocal] = useState<readonly DayRow[]>(rows);
+  useEffect(() => setLocal(rows), [rows]);
 
   const [prompt, setPrompt] = useState<PendingPrompt | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   // README: on Android the RefreshControl can fire while dragging near the top; off per drag.
   const [refreshEnabled, setRefreshEnabled] = useState(true);
 
+  // Overlaps, gaps and out-of-order are judged among the stored items only: derived rows are
+  // context, not part of the user's plan order.
+  const stored = useMemo(() => storedItemsOf(local), [local]);
   const views = useMemo(() => {
-    const list = buildRowViews(local, dayTz, mode);
-    return new Map(local.map((item, index) => [item.id, list[index] as RowView]));
-  }, [local, dayTz, mode]);
+    const list = buildRowViews(stored, dayTz, mode);
+    return new Map(stored.map((item, index) => [item.id, list[index] as RowView]));
+  }, [stored, dayTz, mode]);
+  const transportModels = useMemo(() => {
+    const map = new Map<string, TransportRowModel>();
+    for (const item of stored) {
+      const detail = transportByItemId?.[item.id];
+      if (item.kind === 'transport' && detail !== undefined) {
+        map.set(item.id, buildTransportRowModel(item, detail, dayTz));
+      }
+    }
+    return map;
+  }, [stored, transportByItemId, dayTz]);
+  const firstId = stored[0]?.id ?? null;
+  const lastId = stored[stored.length - 1]?.id ?? null;
 
   const commit = useCallback(
     async (
       item: ItineraryItem,
       neighbours: DropNeighbours,
-      next: readonly ItineraryItem[],
+      next: readonly DayRow[],
       clearTime: boolean,
     ) => {
       try {
         // Reorder and clear-time are one write, so a failure cannot leave half a drop behind.
         await onReorder(item.id, neighbours, { clearTime });
-        const position = next.findIndex((row) => row.id === item.id) + 1;
-        onReordered?.(item, position, next.length);
+        const order = storedItemsOf(next);
+        onReordered?.(item, order.findIndex((row) => row.id === item.id) + 1, order.length);
       } catch {
-        setLocal(items);
+        setLocal(rows);
         onReorderError();
       }
     },
-    [onReorder, onReordered, onReorderError, items],
+    [onReorder, onReordered, onReorderError, rows],
   );
 
   const applyMove = useCallback(
     (from: number, to: number) => {
-      const moved = local[from];
-      if (moved === undefined || from === to || to < 0 || to >= local.length) {
+      const row = local[from];
+      if (
+        row === undefined ||
+        row.kind !== 'stored' ||
+        from === to ||
+        to < 0 ||
+        to >= local.length
+      ) {
+        // A derived row is never the one being moved; the list snaps back.
+        setLocal(rows);
         return;
       }
+      const moved = row.item;
       const next = reorderItems([...local], from, to);
-      const neighbours = neighboursOf(next, moved.id);
+      const before = storedItemsOf(local).map((item) => item.id);
+      const after = storedItemsOf(next).map((item) => item.id);
+      if (before.join() === after.join()) {
+        // Dropped on the far side of a derived row only: the stored order did not change, so
+        // nothing is written (the derived row re-places itself from its own time).
+        setLocal(rows);
+        return;
+      }
+      const neighbours = storedNeighboursOf(next, moved.id);
       setLocal(next);
       // Only a TIMED item can contradict the clock; untimed rows go wherever the user drops them.
-      if (mode === 'day' && moved.start_local !== null && isOutOfOrder(next, moved.id)) {
-        setPrompt({ item: moved, neighbours, message: outOfOrderMessage(next, moved.id) });
+      const nextStored = storedItemsOf(next);
+      if (mode === 'day' && moved.start_local !== null && isOutOfOrder(nextStored, moved.id)) {
+        setPrompt({
+          item: moved,
+          neighbours,
+          message: outOfOrderMessage(nextStored, moved.id),
+        });
         return;
       }
       void commit(moved, neighbours, next, false);
     },
-    [local, mode, commit],
+    [local, rows, mode, commit],
   );
 
   const resolvePrompt = useCallback(
@@ -170,12 +235,12 @@ export function TimelineList({
       setPrompt(null);
       if (choice === 'cancel') {
         // Vazgeç: nothing was written, the row springs back.
-        setLocal(items);
+        setLocal(rows);
         return;
       }
       void commit(prompt.item, prompt.neighbours, local, choice === 'clear');
     },
-    [prompt, items, local, commit],
+    [prompt, rows, local, commit],
   );
 
   // Latest-value refs keep the row callbacks stable so memoised rows do not re-render per drag.
@@ -185,11 +250,20 @@ export function TimelineList({
   applyMoveRef.current = applyMove;
   const onRowActionRef = useRef(onRowAction);
   onRowActionRef.current = onRowAction;
+  const onOpenDerivedRef = useRef(onOpenDerived);
+  onOpenDerivedRef.current = onOpenDerived;
 
   const onAction = useCallback((action: RowAction, item: ItineraryItem) => {
     if (action === 'moveUp' || action === 'moveDown') {
-      const from = localRef.current.findIndex((row) => row.id === item.id);
-      applyMoveRef.current(from, action === 'moveUp' ? from - 1 : from + 1);
+      const list = localRef.current;
+      const from = list.findIndex((row) => row.kind === 'stored' && row.item.id === item.id);
+      // Up/down hop over derived rows: the target is the next STORED row in that direction.
+      const step = action === 'moveUp' ? -1 : 1;
+      let to = from + step;
+      while (to >= 0 && to < list.length && list[to]?.kind === 'derived') {
+        to += step;
+      }
+      applyMoveRef.current(from, to);
       return;
     }
     onRowActionRef.current(action, item);
@@ -200,26 +274,41 @@ export function TimelineList({
     [],
   );
 
+  const handleDerived = useCallback((row: DerivedRowData) => onOpenDerivedRef.current?.(row), []);
+
   const renderItem = useCallback(
-    ({ item, index }: ListRenderItemInfo<ItineraryItem>) => (
-      <DraggableRow
-        item={item}
-        view={views.get(item.id) as RowView}
-        mode={mode}
-        isFirst={index === 0}
-        isLast={index === localRef.current.length - 1}
-        onOpen={onOpen}
-        onAction={onAction}
-      />
-    ),
-    [views, mode, onOpen, onAction],
+    ({ item: entry }: ListRenderItemInfo<DayRow>) => {
+      if (entry.kind === 'derived') {
+        return (
+          <DerivedTimelineRow
+            row={entry.row}
+            extras={derivedExtras?.[entry.row.rowId]}
+            onPress={handleDerived}
+          />
+        );
+      }
+      const { item } = entry;
+      return (
+        <DraggableRow
+          item={item}
+          view={views.get(item.id) as RowView}
+          transport={transportModels.get(item.id) ?? null}
+          mode={mode}
+          isFirst={item.id === firstId}
+          isLast={item.id === lastId}
+          onOpen={onOpen}
+          onAction={onAction}
+        />
+      );
+    },
+    [views, transportModels, derivedExtras, mode, firstId, lastId, onOpen, onAction, handleDerived],
   );
 
   return (
     <>
       <ReorderableList
-        data={local as ItineraryItem[]}
-        keyExtractor={(item) => item.id}
+        data={local as DayRow[]}
+        keyExtractor={rowKey}
         renderItem={renderItem}
         onReorder={onReorderEvent}
         onDragStart={() => {

@@ -2,7 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { BedDouble, Inbox, MapPin, Plus, Settings } from 'lucide-react-native';
 
+import { arrivalRowFor, stayRowsForDay, type IsoDate } from '@trplanner/shared';
+
+import { DerivedTimelineRow, StayBandStrip } from '@/features/itinerary/components/DerivedRow';
 import { TimelineRow } from '@/features/itinerary/components/TimelineRow';
+import { buildTransportRowModel } from '@/features/transport/transport-model';
+import type { TransportDetail } from '@/features/transport/types';
 import type { ItineraryItem } from '@/features/itinerary/types';
 import {
   buildRowViews,
@@ -122,6 +127,126 @@ const GALLERY_IDEAS: ItineraryItem[] = [
   }),
 ];
 
+// Transport rows (same-day, +1, westbound, -1) and the derived rows of Phase 7a.
+const IST = 'Europe/Istanbul';
+const BUD = 'Europe/Budapest';
+function transportSample(
+  id: string,
+  item: Partial<ItineraryItem>,
+  detail: Partial<TransportDetail>,
+): { item: ItineraryItem; detail: TransportDetail } {
+  return {
+    item: sample(id, { kind: 'transport', ...item }),
+    detail: {
+      id,
+      trip_id: 'gallery',
+      mode: 'flight',
+      carrier: null,
+      number: null,
+      from_name: null,
+      to_name: null,
+      from_code: null,
+      to_code: null,
+      terminal: null,
+      gate: null,
+      platform: null,
+      coach: null,
+      seat: null,
+      travel_class: null,
+      version: 1,
+      server_seq: 1,
+      created_at: STAMP,
+      updated_at: STAMP,
+      deleted_at: null,
+      ...detail,
+    },
+  };
+}
+const GALLERY_TRANSPORT = [
+  transportSample(
+    't1',
+    {
+      title: 'Uçak · IST → BUD',
+      start_local: '2026-05-01T22:30',
+      start_tz: IST,
+      end_local: '2026-05-02T00:40',
+      end_tz: BUD,
+      booking_ref: 'ABC123',
+    },
+    {
+      carrier: 'Turkish Airlines',
+      number: 'TK1035',
+      from_code: 'IST',
+      to_code: 'BUD',
+      from_name: 'İstanbul Havalimanı',
+      to_name: 'Budapeşte Ferenc Liszt',
+      seat: '14C',
+    },
+  ),
+  transportSample(
+    't2',
+    {
+      title: 'Uçak · AKL → HNL',
+      start_local: '2026-05-01T21:00',
+      start_tz: 'Pacific/Auckland',
+      end_local: '2026-05-01T08:00',
+      end_tz: 'Pacific/Honolulu',
+    },
+    { from_code: 'AKL', to_code: 'HNL' },
+  ),
+  transportSample(
+    't3',
+    {
+      title: 'Tren',
+      start_local: '2026-05-01T07:15',
+      start_tz: ROME,
+      end_local: '2026-05-01T10:05',
+      end_tz: ROME,
+    },
+    { mode: 'train', carrier: 'Trenitalia', number: 'FR 9611', seat: '12A' },
+  ),
+  transportSample('t4', { title: 'Feribot (saat belli değil)' }, { mode: 'ferry' }),
+];
+
+function GalleryDerived() {
+  const theme = useTheme();
+  const flight = GALLERY_TRANSPORT[0];
+  const arrival = flight === undefined ? null : arrivalRowFor(flight.item, flight.detail);
+  const stay = {
+    id: 'stay-1',
+    name: 'Hotel Astoria',
+    timezone: BUD,
+    check_in_date: '2026-05-02',
+    check_in_time: '15:00',
+    check_out_date: '2026-05-04',
+    check_out_time: null,
+  };
+  const checkIn = stayRowsForDay([stay], '2026-05-02' as IsoDate);
+  const between = stayRowsForDay([stay], '2026-05-03' as IsoDate);
+  return (
+    <View style={{ gap: theme.space.sm }}>
+      {arrival === null ? null : (
+        <DerivedTimelineRow
+          row={arrival}
+          extras={{ bookingRef: 'ABC123', address: null }}
+          onPress={noop}
+        />
+      )}
+      {checkIn.rows.map((row) => (
+        <DerivedTimelineRow
+          key={row.rowId}
+          row={row}
+          extras={{ bookingRef: 'HX42', address: 'Váci utca 12, Budapest' }}
+          onPress={noop}
+        />
+      ))}
+      {between.bands.map((band) => (
+        <StayBandStrip key={band.stayId} band={band} onPress={noop} />
+      ))}
+    </View>
+  );
+}
+
 function TimelineGallery() {
   const theme = useTheme();
   const render = (items: ItineraryItem[], mode: TimelineMode) => {
@@ -142,6 +267,19 @@ function TimelineGallery() {
     <View style={{ gap: theme.space.sm }}>
       {render(GALLERY_DAY, 'day')}
       {render(GALLERY_IDEAS, 'ideas')}
+      {GALLERY_TRANSPORT.map(({ item, detail }, index) => (
+        <TimelineRow
+          key={item.id}
+          item={item}
+          view={buildRowViews([item], ROME, 'day')[0] as RowView}
+          transport={buildTransportRowModel(item, detail, ROME)}
+          mode="day"
+          isFirst={index === 0}
+          isLast={index === GALLERY_TRANSPORT.length - 1}
+          onPress={noop}
+        />
+      ))}
+      <GalleryDerived />
     </View>
   );
 }

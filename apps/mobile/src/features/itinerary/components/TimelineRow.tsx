@@ -4,11 +4,16 @@ import { ArrowUpDown, Clock, MapPin } from 'lucide-react-native';
 
 import { PressableScale, Text, kindColorKey, kindIcon, useTheme, withOpacity } from '@/ui';
 
+import { TransportCardBody } from '@/features/transport/components/TransportCardBody';
+import type { TransportRowModel } from '@/features/transport/transport-model';
+
 import { formatMoney, formatDuration, speakDuration, KIND_LABEL } from '../item-format';
 import { rowAccessibilityLabel, type RowView, type TimelineMode } from '../timeline-model';
 import type { ItineraryItem } from '../types';
+import { CopyRefButton } from './CopyRefButton';
 
-export type RowAction = 'moveUp' | 'moveDown' | 'moveToDay' | 'moveToIdeas' | 'edit' | 'delete';
+export type RowAction =
+  'moveUp' | 'moveDown' | 'moveToDay' | 'moveToIdeas' | 'edit' | 'delete' | 'copyRef';
 
 const ACTION_LABEL: Record<RowAction, string> = {
   moveUp: 'Yukarı taşı',
@@ -17,6 +22,7 @@ const ACTION_LABEL: Record<RowAction, string> = {
   moveToIdeas: 'Fikirlere taşı',
   edit: 'Düzenle',
   delete: 'Sil',
+  copyRef: 'Kodu kopyala',
 };
 
 const ROW_ACTIONS = Object.keys(ACTION_LABEL) as RowAction[];
@@ -35,6 +41,11 @@ export type TimelineRowProps = {
   /** Provided by the list: starts the drag. Absent in static contexts (gallery, tests). */
   onLongPress?: () => void;
   onAction?: (action: RowAction, item: ItineraryItem) => void;
+  /**
+   * Set for a transport item that has its detail row: the row then shows the transport card and
+   * both times in their own zones. A transport item without detail renders as a generic row.
+   */
+  transport?: TransportRowModel | null;
 };
 
 const TIME_COLUMN = 54;
@@ -49,17 +60,34 @@ function TimelineRowBase({
   onPress,
   onLongPress,
   onAction,
+  transport = null,
 }: TimelineRowProps) {
   const theme = useTheme();
   const timed = view.timeLabel !== null;
   const isNote = item.kind === 'note';
+  const isTransport = transport !== null;
   const KindIcon = kindIcon(item.kind);
   const kindTint = theme.color[kindColorKey(item.kind)];
+  const startLabel = transport === null ? view.timeLabel : transport.departTime;
+  const endLabel =
+    transport === null
+      ? view.endLabel
+      : transport.arriveTime === null
+        ? null
+        : transport.arriveBadge === null
+          ? transport.arriveTime
+          : `${transport.arriveTime} ${transport.arriveBadge}`;
+  // Generic rows keep their single zone note under the end time; transport shows one per time.
+  const startZone = transport === null ? null : transport.departZone;
+  const endZone = transport === null ? view.zoneNote : transport.arriveZone;
 
   const available = ROW_ACTIONS.filter((action) => {
     if (action === 'moveUp') return !isFirst;
     if (action === 'moveDown') return !isLast;
-    if (action === 'moveToIdeas') return mode === 'day';
+    // A transport needs its dates: it changes day by editing its departure, never by a bare move.
+    if (action === 'moveToIdeas') return mode === 'day' && !isTransport;
+    if (action === 'moveToDay') return !isTransport;
+    if (action === 'copyRef') return transport?.bookingRef != null;
     return true;
   });
   const actions = [
@@ -110,7 +138,7 @@ function TimelineRowBase({
               style={[styles.track, { backgroundColor: withOpacity(theme.color.outline, 0.35) }]}
             />
             <View style={styles.timeTexts}>
-              {view.timeLabel !== null ? (
+              {startLabel !== null ? (
                 <Text
                   variant="labelLarge"
                   style={[
@@ -118,17 +146,22 @@ function TimelineRowBase({
                     { color: view.outOfOrder ? theme.color.accent : theme.color.text },
                   ]}
                 >
-                  {view.timeLabel}
+                  {startLabel}
                 </Text>
               ) : null}
-              {view.endLabel !== null ? (
-                <Text variant="labelMedium" tone="textMuted" style={styles.tabular}>
-                  {view.endLabel}
-                </Text>
-              ) : null}
-              {view.zoneNote !== null ? (
+              {startZone !== null ? (
                 <Text variant="labelSmall" tone="textMuted">
-                  {view.zoneNote}
+                  {startZone}
+                </Text>
+              ) : null}
+              {endLabel !== null ? (
+                <Text variant="labelMedium" tone="textMuted" style={styles.tabular}>
+                  {endLabel}
+                </Text>
+              ) : null}
+              {endZone !== null ? (
+                <Text variant="labelSmall" tone="textMuted">
+                  {endZone}
                 </Text>
               ) : null}
               {view.outOfOrder ? <ArrowUpDown size={12} color={theme.color.accent} /> : null}
@@ -154,7 +187,9 @@ function TimelineRowBase({
           <PressableScale
             accessible
             accessibilityRole="button"
-            accessibilityLabel={rowAccessibilityLabel(item, view)}
+            accessibilityLabel={
+              transport === null ? rowAccessibilityLabel(item, view) : transport.accessibilityLabel
+            }
             accessibilityHint="Ayrıntılar için iki kez dokun. Taşıma seçenekleri eylemler menüsünde."
             accessibilityActions={actions}
             onAccessibilityAction={onAccessibilityAction}
@@ -176,88 +211,116 @@ function TimelineRowBase({
             {isNote ? (
               <View style={[styles.noteBar, { backgroundColor: theme.color.kindNote }]} />
             ) : null}
-            <View style={[styles.cardHeader, { gap: theme.space.sm }]}>
-              <View
-                style={[
-                  styles.kindBadge,
-                  {
-                    backgroundColor: withOpacity(kindTint, 0.15),
-                    borderRadius: theme.radius.full,
-                    gap: theme.space.xs,
-                  },
-                ]}
-              >
-                <KindIcon size={14} color={kindTint} />
-                <Text variant="labelMedium">{KIND_LABEL[item.kind]}</Text>
-              </View>
-              {cost !== null ? (
-                <Text variant="labelMedium" style={{ color: theme.color.teal }}>
-                  {cost}
-                </Text>
-              ) : null}
-            </View>
-
-            <Text variant="titleMedium" style={{ marginTop: theme.space.sm }}>
-              {item.title}
-            </Text>
-
-            {item.description !== null && item.description !== '' ? (
-              <Text
-                variant="bodySmall"
-                tone="textMuted"
-                numberOfLines={2}
-                style={{ marginTop: theme.space.xs }}
-              >
-                {item.description}
-              </Text>
+            {isTransport ? (
+              <View style={[styles.noteBar, { backgroundColor: theme.color.kindTransport }]} />
             ) : null}
-
-            {item.location_text !== null && item.location_text !== '' ? (
-              <View style={[styles.inline, { marginTop: theme.space.sm, gap: theme.space.xs }]}>
-                <MapPin size={13} color={theme.color.teal} />
-                <Text variant="bodySmall" tone="textMuted" style={styles.flexText}>
-                  {item.location_text}
-                </Text>
-              </View>
-            ) : null}
-
-            {view.durationLabel !== null ||
-            view.overlapWith !== null ||
-            view.keptTimeLabel !== null ? (
-              <View style={[styles.footer, { marginTop: theme.space.md, gap: theme.space.sm }]}>
-                {view.durationLabel !== null ? (
-                  <View style={[styles.inline, { gap: theme.space.xs }]}>
-                    <Clock size={13} color={theme.color.teal} />
-                    <Text variant="labelMedium" tone="textMuted">
-                      {view.durationLabel}
-                    </Text>
-                  </View>
-                ) : null}
-                {view.keptTimeLabel !== null ? (
-                  <Text variant="labelMedium" tone="textMuted">
-                    önceki saat {view.keptTimeLabel}
+            {transport !== null ? (
+              <>
+                <TransportCardBody model={transport} />
+                {cost !== null ? (
+                  <Text
+                    variant="labelMedium"
+                    style={{ color: theme.color.teal, marginTop: theme.space.sm }}
+                  >
+                    {cost}
                   </Text>
                 ) : null}
-                {view.overlapWith !== null ? (
+              </>
+            ) : (
+              <>
+                <View style={[styles.cardHeader, { gap: theme.space.sm }]}>
                   <View
                     style={[
-                      styles.inline,
+                      styles.kindBadge,
                       {
-                        gap: theme.space.xs,
-                        backgroundColor: withOpacity(theme.color.warning, 0.2),
+                        backgroundColor: withOpacity(kindTint, 0.15),
                         borderRadius: theme.radius.full,
-                        paddingHorizontal: theme.space.sm,
-                        paddingVertical: theme.space.xs,
+                        gap: theme.space.xs,
                       },
                     ]}
                   >
-                    <Clock size={12} color={theme.color.text} />
-                    <Text variant="labelMedium">Çakışıyor · {view.overlapWith}</Text>
+                    <KindIcon size={14} color={kindTint} />
+                    <Text variant="labelMedium">{KIND_LABEL[item.kind]}</Text>
+                  </View>
+                  {cost !== null ? (
+                    <Text variant="labelMedium" style={{ color: theme.color.teal }}>
+                      {cost}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <Text variant="titleMedium" style={{ marginTop: theme.space.sm }}>
+                  {item.title}
+                </Text>
+
+                {item.description !== null && item.description !== '' ? (
+                  <Text
+                    variant="bodySmall"
+                    tone="textMuted"
+                    numberOfLines={2}
+                    style={{ marginTop: theme.space.xs }}
+                  >
+                    {item.description}
+                  </Text>
+                ) : null}
+
+                {item.location_text !== null && item.location_text !== '' ? (
+                  <View style={[styles.inline, { marginTop: theme.space.sm, gap: theme.space.xs }]}>
+                    <MapPin size={13} color={theme.color.teal} />
+                    <Text variant="bodySmall" tone="textMuted" style={styles.flexText}>
+                      {item.location_text}
+                    </Text>
                   </View>
                 ) : null}
-              </View>
-            ) : null}
+
+                {view.durationLabel !== null ||
+                view.overlapWith !== null ||
+                view.keptTimeLabel !== null ? (
+                  <View style={[styles.footer, { marginTop: theme.space.md, gap: theme.space.sm }]}>
+                    {view.durationLabel !== null ? (
+                      <View style={[styles.inline, { gap: theme.space.xs }]}>
+                        <Clock size={13} color={theme.color.teal} />
+                        <Text variant="labelMedium" tone="textMuted">
+                          {view.durationLabel}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {view.keptTimeLabel !== null ? (
+                      <Text variant="labelMedium" tone="textMuted">
+                        önceki saat {view.keptTimeLabel}
+                      </Text>
+                    ) : null}
+                    {view.overlapWith !== null ? (
+                      <View
+                        style={[
+                          styles.inline,
+                          {
+                            gap: theme.space.xs,
+                            backgroundColor: withOpacity(theme.color.warning, 0.2),
+                            borderRadius: theme.radius.full,
+                            paddingHorizontal: theme.space.sm,
+                            paddingVertical: theme.space.xs,
+                          },
+                        ]}
+                      >
+                        <Clock size={12} color={theme.color.text} />
+                        <Text variant="labelMedium">Çakışıyor · {view.overlapWith}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+              </>
+            )}
           </PressableScale>
+
+          {transport !== null && transport.bookingRef !== null ? (
+            <View style={styles.bookingRow}>
+              <Text variant="labelMedium" tone="textMuted" style={styles.flexText}>
+                Rezervasyon {transport.bookingRef}
+              </Text>
+              <CopyRefButton value={transport.bookingRef} />
+            </View>
+          ) : null}
 
           {mode === 'ideas' ? (
             <Pressable
@@ -356,6 +419,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+  },
+  bookingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
   },
   addToDay: {
     alignSelf: 'flex-end',

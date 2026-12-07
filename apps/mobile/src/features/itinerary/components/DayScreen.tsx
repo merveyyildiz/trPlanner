@@ -1,12 +1,31 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { Stack, useRouter } from 'expo-router';
 import { CalendarOff, CalendarDays, Lightbulb, Plus } from 'lucide-react-native';
-import { isOutOfOrder } from '@trplanner/shared';
+import { isOutOfOrder, type StayBand } from '@trplanner/shared';
 
 import { useDb } from '@/features/data/DatabaseProvider';
+import { StayDetailSheet } from '@/features/stays/components/StayDetailSheet';
+import { StayFormModal } from '@/features/stays/components/StayFormModal';
+import { createStay, deleteStay, updateStay } from '@/features/stays/operations';
+import type { StayFormInput } from '@/features/stays/stay-form';
+import type { Stay } from '@/features/stays/types';
+import { useStays } from '@/features/stays/use-stays';
 import { SyncIndicator } from '@/features/sync/SyncIndicator';
 import { useSync } from '@/features/sync/SyncProvider';
+import { TransportDetailSheet } from '@/features/transport/components/TransportDetailSheet';
+import { TransportFormModal } from '@/features/transport/components/TransportFormModal';
+import {
+  TRANSPORT_MESSAGES,
+  createTransport,
+  deleteTransport,
+  updateTransport,
+} from '@/features/transport/operations';
+import type { TransportFormInput } from '@/features/transport/transport-form';
+import type { TransportDetail } from '@/features/transport/types';
+import { cityOfDestination } from '@/features/trips/trip-form';
 import { useTripDetail } from '@/features/trips/use-trips';
 import {
   Dialog,
@@ -18,8 +37,10 @@ import {
   Text,
   useTheme,
   useToast,
+  type ItemKind,
 } from '@/ui';
 
+import { storedItemsOf, storedNeighboursOf, type DayRow, type DerivedRow } from '../day-timeline';
 import { costTotals, itemCountLabel } from '../item-format';
 import { formBaseDate } from '../item-form';
 import { moveItemWithUndo } from '../move-actions';
@@ -33,17 +54,25 @@ import {
   type UpdateItemInput,
 } from '../operations';
 import { getItemsByDayId } from '../repository';
-import { neighboursOf, zoneLine } from '../timeline-model';
+import { zoneLine } from '../timeline-model';
 import type { ItineraryItem } from '../types';
-import { useDayItems, useIdeas, useItemCounts } from '../use-items';
+import { useIdeas, useItemCounts } from '../use-items';
+import { useDayTimeline } from '../use-day-timeline';
 import { DayHeader, DayStrip, DaySummary, IdeasHeader } from './DayChrome';
+import { dayChipLabel } from './DayField';
 import { DayPickerSheet, type MoveTarget } from './DayPickerSheet';
+import { StayBandStrip, type DerivedExtras } from './DerivedRow';
 import { ItemDetailSheet } from './ItemDetailSheet';
 import { ItemFormModal } from './ItemFormModal';
+import { KindPickerSheet, type AddKind } from './KindPickerSheet';
 import { TimelineList } from './TimelineList';
 import type { RowAction } from './TimelineRow';
 
-type FormState = { item: ItineraryItem | null } | null;
+type FormState =
+  | { kind: 'item'; item: ItineraryItem | null; initialKind?: ItemKind }
+  | { kind: 'transport'; item: ItineraryItem | null; detail: TransportDetail | null }
+  | { kind: 'stay'; stay: Stay | null }
+  | null;
 
 export type DayScreenProps = {
   tripId: string;
@@ -60,15 +89,21 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
   const mode = dayId === null ? 'ideas' : 'day';
 
   const trip = useTripDetail(tripId);
-  const dayItems = useDayItems(dayId ?? '');
+  const timeline = useDayTimeline(dayId ?? '');
   const ideas = useIdeas(tripId);
+  const stayList = useStays(tripId);
   const counts = useItemCounts(tripId);
-  const list = mode === 'ideas' ? ideas : dayItems;
+  const list = mode === 'ideas' ? ideas : timeline;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // True when the sheet was opened from a derived arrival row (its item lives on another day).
+  const [fromDerived, setFromDerived] = useState(false);
+  const [stayId, setStayId] = useState<string | null>(null);
+  const [kindPickerOpen, setKindPickerOpen] = useState(false);
   const [form, setForm] = useState<FormState>(null);
   const [pickerFor, setPickerFor] = useState<ItineraryItem | null>(null);
   const [deleteFor, setDeleteFor] = useState<ItineraryItem | null>(null);
+  const [deleteStayFor, setDeleteStayFor] = useState<Stay | null>(null);
 
   const currentDay = useMemo(
     () => trip.days.find((day) => day.id === dayId) ?? null,
@@ -76,16 +111,77 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
   );
   const dayNumber = trip.days.findIndex((day) => day.id === dayId) + 1;
   const dayTz = currentDay?.timezone ?? trip.trip?.primary_timezone ?? 'UTC';
-  const items = list.items;
 
-  // The open sheet closes itself when its item disappears for a reason other than our own action
-  // (those clear `selectedId` first), e.g. it was deleted on another device.
+  const rows = useMemo<readonly DayRow[]>(
+    () =>
+      mode === 'ideas'
+        ? ideas.items.map((item): DayRow => ({ kind: 'stored', item }))
+        : timeline.rows,
+    [mode, ideas.items, timeline.rows],
+  );
+  const items = useMemo(() => storedItemsOf(rows), [rows]);
+  const staysById = useMemo(
+    () => new Map(stayList.stays.map((stay) => [stay.id, stay])),
+    [stayList.stays],
+  );
+  const destinationCities = useMemo(
+    () =>
+      trip.destinations.flatMap((destination) => {
+        const city = cityOfDestination(destination);
+        return city === null ? [] : [city];
+      }),
+    [trip.destinations],
+  );
+
+  const derivedExtras = useMemo(() => {
+    const out: Record<string, DerivedExtras> = {};
+    for (const row of rows) {
+      if (row.kind !== 'derived') continue;
+      if (row.row.kind === 'arrival') {
+        out[row.row.rowId] = {
+          bookingRef: timeline.arrivalSources[row.row.itemId]?.item.booking_ref ?? null,
+          address: null,
+        };
+      } else {
+        const stay = staysById.get(row.row.stayId);
+        out[row.row.rowId] = {
+          bookingRef: stay?.booking_ref ?? null,
+          address: stay?.address ?? null,
+        };
+      }
+    }
+    return out;
+  }, [rows, timeline.arrivalSources, staysById]);
+
+  const selectedItem =
+    selectedId === null
+      ? null
+      : (items.find((row) => row.id === selectedId) ??
+        timeline.arrivalSources[selectedId]?.item ??
+        null);
+  const selectedTransport =
+    selectedId === null
+      ? null
+      : (timeline.transportByItemId[selectedId] ??
+        timeline.arrivalSources[selectedId]?.transport ??
+        null);
+  const transportSheet = selectedItem?.kind === 'transport' && selectedTransport !== null;
+  const selectedStay = stayId === null ? null : (staysById.get(stayId) ?? null);
+
+  // The open sheet closes itself when its record disappears for a reason other than our own action
+  // (those clear the id first), e.g. it was deleted on another device.
   useEffect(() => {
-    if (selectedId !== null && !list.loading && !items.some((row) => row.id === selectedId)) {
+    if (selectedId !== null && !list.loading && selectedItem === null) {
       setSelectedId(null);
       toast.show({ message: 'Bu öğe başka bir cihazda silindi.' });
     }
-  }, [selectedId, list.loading, items, toast]);
+  }, [selectedId, list.loading, selectedItem, toast]);
+  useEffect(() => {
+    if (stayId !== null && !stayList.loading && selectedStay === null) {
+      setStayId(null);
+      toast.show({ message: 'Bu konaklama başka bir cihazda silindi.' });
+    }
+  }, [stayId, stayList.loading, selectedStay, toast]);
 
   const defaultCurrency = useMemo(
     () => [...items].reverse().find((row) => row.cost_currency !== null)?.cost_currency ?? 'TRY',
@@ -120,9 +216,16 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
     (item: ItineraryItem, target: MoveTarget) => {
       setSelectedId(null);
       setPickerFor(null);
-      void moveItemWithUndo(db, toast, item, neighboursOf(items, item.id), target);
+      // Derived rows are never neighbours: the undo slot is among stored items only.
+      void moveItemWithUndo(db, toast, item, storedNeighboursOf(rows, item.id), target);
     },
-    [db, toast, items],
+    [db, toast, rows],
+  );
+
+  const detailFor = useCallback(
+    (item: ItineraryItem): TransportDetail | null =>
+      timeline.transportByItemId[item.id] ?? timeline.arrivalSources[item.id]?.transport ?? null,
+    [timeline.transportByItemId, timeline.arrivalSources],
   );
 
   const handleRowAction = useCallback(
@@ -137,10 +240,21 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
           return;
         case 'edit':
           setSelectedId(null);
-          setForm({ item });
+          setForm(
+            item.kind === 'transport'
+              ? { kind: 'transport', item, detail: detailFor(item) }
+              : { kind: 'item', item },
+          );
           return;
         case 'delete':
           setDeleteFor(item);
+          return;
+        case 'copyRef':
+          if (item.booking_ref !== null && item.booking_ref !== '') {
+            void Clipboard.setStringAsync(item.booking_ref);
+            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            toast.show({ message: 'Rezervasyon kodu kopyalandı' });
+          }
           return;
         default: {
           const unreachable: never = action;
@@ -148,12 +262,26 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
         }
       }
     },
-    [moveTo],
+    [moveTo, detailFor, toast],
   );
 
-  const submitForm = useCallback(
+  const openItem = useCallback((item: ItineraryItem) => {
+    setFromDerived(false);
+    setSelectedId(item.id);
+  }, []);
+  const openDerived = useCallback((row: DerivedRow) => {
+    if (row.kind === 'arrival') {
+      setFromDerived(true);
+      setSelectedId(row.itemId);
+    } else {
+      setStayId(row.stayId);
+    }
+  }, []);
+  const openBand = useCallback((band: StayBand) => setStayId(band.stayId), []);
+
+  const submitItem = useCallback(
     async (input: UpdateItemInput): Promise<void> => {
-      const editing = form?.item ?? null;
+      const editing = form?.kind === 'item' ? form.item : null;
       if (editing === null) {
         await createItem(db, {
           tripId,
@@ -192,6 +320,37 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
     [db, form, tripId, dayId, toast],
   );
 
+  const submitTransport = useCallback(
+    async (input: TransportFormInput): Promise<void> => {
+      const editing = form?.kind === 'transport' ? form.item : null;
+      if (editing === null) {
+        await createTransport(db, { tripId, ...input });
+        toast.show({ message: 'Eklendi' });
+      } else {
+        const result = await updateTransport(db, editing.id, input);
+        if (result.detailRetired) {
+          toast.show({ message: TRANSPORT_MESSAGES.detailRetired });
+        }
+      }
+      setForm(null);
+    },
+    [db, form, tripId, toast],
+  );
+
+  const submitStay = useCallback(
+    async (input: StayFormInput): Promise<void> => {
+      const editing = form?.kind === 'stay' ? form.stay : null;
+      if (editing === null) {
+        await createStay(db, { tripId, ...input });
+        toast.show({ message: 'Eklendi' });
+      } else {
+        await updateStay(db, editing.id, input);
+      }
+      setForm(null);
+    },
+    [db, form, tripId, toast],
+  );
+
   const confirmDelete = useCallback(async () => {
     const item = deleteFor;
     setDeleteFor(null);
@@ -200,14 +359,59 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
     }
     setSelectedId(null);
     try {
-      await deleteItem(db, item.id);
+      if (item.kind === 'transport') {
+        await deleteTransport(db, item.id);
+      } else {
+        await deleteItem(db, item.id);
+      }
       toast.show({ message: 'Silindi' });
     } catch {
       toast.show({ message: 'Silinemedi. Tekrar dene.' });
     }
   }, [db, deleteFor, toast]);
 
-  const openAdd = useCallback(() => setForm({ item: null }), []);
+  const confirmDeleteStay = useCallback(async () => {
+    const stay = deleteStayFor;
+    setDeleteStayFor(null);
+    if (stay === null) {
+      return;
+    }
+    setStayId(null);
+    try {
+      await deleteStay(db, stay.id);
+      toast.show({ message: 'Silindi' });
+    } catch {
+      toast.show({ message: 'Silinemedi. Tekrar dene.' });
+    }
+  }, [db, deleteStayFor, toast]);
+
+  const openAdd = useCallback(() => {
+    if (mode === 'ideas') {
+      setForm({ kind: 'item', item: null });
+    } else {
+      setKindPickerOpen(true);
+    }
+  }, [mode]);
+
+  const pickKind = useCallback((kind: AddKind) => {
+    setKindPickerOpen(false);
+    switch (kind) {
+      case 'activity':
+      case 'note':
+        setForm({ kind: 'item', item: null, initialKind: kind });
+        return;
+      case 'transport':
+        setForm({ kind: 'transport', item: null, detail: null });
+        return;
+      case 'stay':
+        setForm({ kind: 'stay', stay: null });
+        return;
+      default: {
+        const unreachable: never = kind;
+        return unreachable;
+      }
+    }
+  }, []);
 
   const pageTitle = trip.trip?.name ?? 'Seyahat';
   const subtitle = mode === 'ideas' ? 'Fikirler' : 'Zaman Çizelgesi';
@@ -291,11 +495,14 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
         totals={costTotals(items)}
         onAdd={openAdd}
       />
+      {timeline.bands.map((band) => (
+        <StayBandStrip key={band.stayId} band={band} onPress={openBand} />
+      ))}
     </View>
   );
 
   const footer =
-    items.length === 0 ? null : (
+    rows.length === 0 ? null : (
       <PressableScale
         accessibilityRole="button"
         accessibilityLabel={mode === 'ideas' ? 'Fikir ekle' : 'Bu güne ekle'}
@@ -338,12 +545,21 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
       <EmptyState
         icon={CalendarDays}
         title="Bu gün henüz boş"
-        description="Saatli bir plan ya da sadece bir hatırlatma ekle. Sırayı sonra sürükleyerek değiştirebilirsin."
+        description="Saatli bir plan, bir ulaşım ya da konaklama ekle. Sırayı sonra sürükleyerek değiştirebilirsin."
         action={{ label: 'Ekle', onPress: openAdd }}
       />
     );
 
-  const formDate = formBaseDate(form?.item ?? null, currentDay?.date ?? null);
+  const itemForm = form?.kind === 'item' ? form : null;
+  const formDate = formBaseDate(itemForm?.item ?? null, currentDay?.date ?? null);
+  const transportFormDay =
+    form?.kind === 'transport' && form.item !== null
+      ? (trip.days.find((day) => day.id === form.item?.day_id) ?? currentDay)
+      : currentDay;
+  const departureDayLabel =
+    fromDerived && selectedItem !== null && selectedItem.start_local !== null
+      ? dayChipLabel(trip.days, selectedItem.start_local.slice(0, 10))
+      : null;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
@@ -351,10 +567,13 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
       <PageHeader title={pageTitle} subtitle={subtitle} />
 
       <TimelineList
-        items={items}
+        rows={rows}
+        transportByItemId={timeline.transportByItemId}
+        derivedExtras={derivedExtras}
         mode={mode}
         dayTz={dayTz}
-        onOpen={(item) => setSelectedId(item.id)}
+        onOpen={openItem}
+        onOpenDerived={openDerived}
         onReorder={handleReorder}
         onRowAction={handleRowAction}
         onReorderError={handleReorderError}
@@ -365,8 +584,14 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
         empty={empty}
       />
 
+      <KindPickerSheet
+        visible={kindPickerOpen}
+        onPick={pickKind}
+        onDismiss={() => setKindPickerOpen(false)}
+      />
+
       <ItemDetailSheet
-        itemId={selectedId}
+        itemId={transportSheet ? null : selectedId}
         siblings={items}
         mode={mode}
         dayTz={dayTz}
@@ -377,6 +602,29 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
         onMoveToIdeas={(item) => handleRowAction('moveToIdeas', item)}
         onPlaceByTime={(item) => void placeItemByTime(db, item.id)}
         onDelete={(item) => handleRowAction('delete', item)}
+      />
+
+      <TransportDetailSheet
+        item={transportSheet ? selectedItem : null}
+        transport={selectedTransport}
+        departureDayLabel={departureDayLabel}
+        onClose={() => setSelectedId(null)}
+        onEdit={(item) => handleRowAction('edit', item)}
+        onDelete={(item) => handleRowAction('delete', item)}
+        onGoToDeparture={(item) => {
+          setSelectedId(null);
+          if (item.day_id !== null) goToDay(item.day_id);
+        }}
+      />
+
+      <StayDetailSheet
+        stay={selectedStay}
+        onClose={() => setStayId(null)}
+        onEdit={(stay) => {
+          setStayId(null);
+          setForm({ kind: 'stay', stay });
+        }}
+        onDelete={(stay) => setDeleteStayFor(stay)}
       />
 
       <DayPickerSheet
@@ -391,19 +639,44 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
         onDismiss={() => setPickerFor(null)}
       />
 
-      {form !== null ? (
+      {itemForm !== null ? (
         <ItemFormModal
-          item={form.item}
+          item={itemForm.item}
+          initialKind={itemForm.initialKind}
           context={{ baseDate: mode === 'ideas' ? null : formDate, zone: dayTz }}
           defaultCurrency={defaultCurrency}
-          onSubmit={submitForm}
+          onSubmit={submitItem}
+          onClose={() => setForm(null)}
+        />
+      ) : null}
+
+      {form?.kind === 'transport' && transportFormDay !== null ? (
+        <TransportFormModal
+          item={form.item}
+          detail={form.detail}
+          days={trip.days}
+          destinations={destinationCities}
+          currentDay={transportFormDay}
+          defaultCurrency={defaultCurrency}
+          onSubmit={submitTransport}
+          onClose={() => setForm(null)}
+        />
+      ) : null}
+
+      {form?.kind === 'stay' && currentDay !== null ? (
+        <StayFormModal
+          stay={form.stay}
+          days={trip.days}
+          currentDay={currentDay}
+          defaultCurrency={defaultCurrency}
+          onSubmit={submitStay}
           onClose={() => setForm(null)}
         />
       ) : null}
 
       <Dialog
         visible={deleteFor !== null}
-        title="Silinsin mi?"
+        title={deleteFor?.kind === 'transport' ? 'Bu ulaşım silinsin mi?' : 'Silinsin mi?'}
         message={
           deleteFor === null
             ? undefined
@@ -413,6 +686,17 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
         actions={[
           { label: 'Sil', tone: 'danger', onPress: () => void confirmDelete() },
           { label: 'Vazgeç', onPress: () => setDeleteFor(null) },
+        ]}
+      />
+
+      <Dialog
+        visible={deleteStayFor !== null}
+        title={deleteStayFor === null ? 'Silinsin mi?' : `${deleteStayFor.name} silinsin mi?`}
+        message="Giriş ve çıkış satırları da kalkar. Bu cihazdan ve eşitlenince diğer cihazlardan kaldırılır."
+        onRequestClose={() => setDeleteStayFor(null)}
+        actions={[
+          { label: 'Sil', tone: 'danger', onPress: () => void confirmDeleteStay() },
+          { label: 'Vazgeç', onPress: () => setDeleteStayFor(null) },
         ]}
       />
     </View>

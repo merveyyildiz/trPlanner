@@ -23,6 +23,7 @@ import {
   getItemsByTripId,
   upsertItem,
 } from '@/features/itinerary/repository';
+import { getStaysByTripId } from '@/features/stays/repository';
 
 import { diffFields, enqueue, parseOrThrow, ValidationError } from './mutation-helpers';
 import {
@@ -391,9 +392,19 @@ export async function deleteTrip(db: SQLiteDatabase, id: string): Promise<void> 
     const destinations = await getDestinationsByTripId(tx, id);
     const days = await getDaysByTripId(tx, id);
     const items = await getItemsByTripId(tx, id);
+    const stays = await getStaysByTripId(tx, id);
     await softDeleteTrip(tx, id, now);
-    // Children first, trip last; the server also cascades, and re-deleting a tombstone is a no-op.
+    // Children first, trip last. Transport details get no delete of their own: the server removes
+    // them when their item (or the trip) is deleted, and a detail delete that applied while its
+    // item delete conflicted would lose the detail for good when the user keeps the item.
     for (const item of items) {
+      if (item.version === 0) {
+        // The item's create/delete pair cancels out, so its detail's queued create must go too.
+        await tx.runAsync(
+          "DELETE FROM outbox WHERE entity = 'transport' AND entity_id = ? AND op = 'create'",
+          item.id,
+        );
+      }
       await enqueue(tx, {
         entity: 'itinerary_items',
         entityId: item.id,
@@ -422,6 +433,17 @@ export async function deleteTrip(db: SQLiteDatabase, id: string): Promise<void> 
         op: 'delete',
         patch: {},
         baseVersion: destination.version,
+        baseSnapshot: {},
+        now,
+      });
+    }
+    for (const stay of stays) {
+      await enqueue(tx, {
+        entity: 'stays',
+        entityId: stay.id,
+        op: 'delete',
+        patch: {},
+        baseVersion: stay.version,
         baseSnapshot: {},
         now,
       });

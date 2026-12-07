@@ -28,6 +28,24 @@ export const FIELD_LABELS: Record<string, string> = {
   cost_currency: 'Para birimi',
   booking_ref: 'Rezervasyon no',
   booking_url: 'Rezervasyon bağlantısı',
+  mode: 'Ulaşım türü',
+  carrier: 'Şirket',
+  number: 'Sefer no',
+  from_name: 'Kalkış yeri',
+  to_name: 'Varış yeri',
+  from_code: 'Kalkış kodu',
+  to_code: 'Varış kodu',
+  terminal: 'Terminal',
+  gate: 'Kapı',
+  platform: 'Peron',
+  coach: 'Vagon',
+  seat: 'Koltuk',
+  travel_class: 'Sınıf',
+  address: 'Adres',
+  check_in_date: 'Giriş tarihi',
+  check_in_time: 'Giriş saati',
+  check_out_date: 'Çıkış tarihi',
+  check_out_time: 'Çıkış saati',
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -35,6 +53,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   destinations: 'Destinasyon',
   trip_days: 'Gün',
   itinerary_items: 'Öğe',
+  stays: 'Konaklama',
+  transport: 'Ulaşım',
 };
 
 export type ConflictGroup = {
@@ -121,6 +141,21 @@ export async function getRecordTitle(
       return row === null ? entityLabel(entity) : (row.title ?? row.date);
     }
     case 'itinerary_items': {
+      const row = await db.getFirstAsync<{ title: string }>(
+        'SELECT title FROM itinerary_items WHERE id = ?',
+        entityId,
+      );
+      return row?.title ?? entityLabel(entity);
+    }
+    case 'stays': {
+      const row = await db.getFirstAsync<{ name: string }>(
+        'SELECT name FROM stays WHERE id = ?',
+        entityId,
+      );
+      return row?.name ?? entityLabel(entity);
+    }
+    case 'transport': {
+      // The detail has no title of its own; the item it belongs to carries it.
       const row = await db.getFirstAsync<{ title: string }>(
         'SELECT title FROM itinerary_items WHERE id = ?',
         entityId,
