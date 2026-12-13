@@ -5,6 +5,7 @@ import { CopyRefButton } from '@/features/itinerary/components/CopyRefButton';
 import { formatMoney } from '@/features/itinerary/item-format';
 import type { ItineraryItem } from '@/features/itinerary/types';
 import { NotesSection } from '@/features/notes/components/NotesSection';
+import { RemindersSection } from '@/features/reminders/components/RemindersSection';
 import { Button, Sheet, Text, useTheme, withOpacity } from '@/ui';
 
 import {
@@ -28,6 +29,8 @@ export type TransportDetailSheetProps = {
   onClose: () => void;
   onEdit: (item: ItineraryItem) => void;
   onDelete: (item: ItineraryItem) => void;
+  /** `Saat ekle` in the reminder section: the transport form on its departure time. */
+  onAddTime: (item: ItineraryItem) => void;
   /** Shown with `departureDayLabel`: jumps to the day the transport departs on. */
   onGoToDeparture?: (item: ItineraryItem) => void;
 };
@@ -129,6 +132,7 @@ export function TransportDetailSheet({
   onClose,
   onEdit,
   onDelete,
+  onAddTime,
   onGoToDeparture,
 }: TransportDetailSheetProps) {
   const theme = useTheme();
@@ -250,6 +254,12 @@ export function TransportDetailSheet({
               onPress={() => void Linking.openURL(item.booking_url ?? '')}
             />
           ) : null}
+
+          <RemindersSection
+            subject={{ type: 'item', item, transportMode: model.mode }}
+            contextLabel={`${MODE_LABEL[model.mode]} ${model.route}`}
+            onAddTime={() => onAddTime(item)}
+          />
 
           <NotesSection target={{ kind: 'item', itemId: item.id }} contextLabel={model.route} />
 

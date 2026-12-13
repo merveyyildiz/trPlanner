@@ -23,6 +23,7 @@ import { enqueue, parseOrThrow, ValidationError } from '@/features/trips/mutatio
 import { getTripById, getTripDayById } from '@/features/trips/trip-repository';
 import { tombstoneMealDetail } from '@/features/meals/cascade';
 import { dropQueuedNoteWrites } from '@/features/notes/cascade';
+import { dropQueuedReminderWrites } from '@/features/reminders/cascade';
 import { tombstoneTransportDetail } from '@/features/transport/cascade';
 
 import {
@@ -359,6 +360,7 @@ export async function deleteItem(db: SQLiteDatabase, id: string): Promise<void> 
     // Notes on the item are hidden by their live-parent join; only never-sent ones are dropped.
     if (item.version === 0) {
       await dropQueuedNoteWrites(tx, { itemId: id }, now);
+      await dropQueuedReminderWrites(tx, { itemId: id }, now);
     }
     await softDeleteItem(tx, id, now);
     await enqueue(tx, {

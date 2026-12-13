@@ -15,6 +15,7 @@ import { createTransport } from '@/features/transport/operations';
 import { getActiveTransport } from '@/features/transport/repository';
 import { createTrip } from '@/features/trips/trip-operations';
 import { getDaysByTripId } from '@/features/trips/trip-repository';
+import { ReminderTestProviders } from '@/test-utils/reminder-providers';
 import { createTestDb } from '@/test-utils/sqlite-test-db';
 import { ToastProvider } from '@/ui';
 import { ThemeProvider } from '@/ui/theme';
@@ -59,7 +60,9 @@ let dayId: string;
 const wrap = (node: React.ReactNode) =>
   render(
     <ThemeProvider scheme="light">
-      <ToastProvider>{node}</ToastProvider>
+      <ToastProvider>
+        <ReminderTestProviders>{node}</ReminderTestProviders>
+      </ToastProvider>
     </ThemeProvider>,
   );
 
@@ -104,6 +107,7 @@ describe('item detail sheet', () => {
         onMoveToDay={jest.fn()}
         onMoveToIdeas={jest.fn()}
         onPlaceByTime={jest.fn()}
+        onAddTime={jest.fn()}
         onDelete={jest.fn()}
       />,
     );
@@ -129,7 +133,13 @@ describe('stay and transport sheets', () => {
     const stay = await getStayById(mockDb, id);
     if (stay === null) throw new Error('missing stay');
     wrap(
-      <StayDetailSheet stay={stay} onClose={jest.fn()} onEdit={jest.fn()} onDelete={jest.fn()} />,
+      <StayDetailSheet
+        stay={stay}
+        onClose={jest.fn()}
+        onEdit={jest.fn()}
+        onDelete={jest.fn()}
+        onAddTime={jest.fn()}
+      />,
     );
     expect(await screen.findByText('Geç giriş')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Not ekle' })).toBeTruthy();
@@ -159,6 +169,7 @@ describe('stay and transport sheets', () => {
         onClose={jest.fn()}
         onEdit={jest.fn()}
         onDelete={jest.fn()}
+        onAddTime={jest.fn()}
       />,
     );
     expect(await screen.findByText('Bagaj 20 kg')).toBeTruthy();

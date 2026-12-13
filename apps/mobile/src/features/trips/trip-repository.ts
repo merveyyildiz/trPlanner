@@ -8,6 +8,8 @@ import { ItineraryItemRowSchema } from '@/features/itinerary/types';
 import { upsertMealDetail } from '@/features/meals/repository';
 import { MealDetailRowSchema } from '@/features/meals/types';
 import { upsertNote } from '@/features/notes/repository';
+import { upsertReminder } from '@/features/reminders/repository';
+import { ReminderRowSchema } from '@/features/reminders/types';
 import { NoteRowSchema } from '@/features/notes/types';
 import { upsertStay } from '@/features/stays/repository';
 import { StayRowSchema } from '@/features/stays/types';
@@ -131,6 +133,7 @@ export async function getMaxServerSeq(db: SQLiteDatabase): Promise<number> {
        UNION ALL SELECT MAX(server_seq) FROM transport
        UNION ALL SELECT MAX(server_seq) FROM meal_details
        UNION ALL SELECT MAX(server_seq) FROM notes
+       UNION ALL SELECT MAX(server_seq) FROM reminders
      )`,
   );
   return row?.max_seq ?? 0;
@@ -199,6 +202,12 @@ export async function softDeleteTrip(db: SQLiteDatabase, id: string, now: string
     now,
     id,
   );
+  await db.runAsync(
+    'UPDATE reminders SET deleted_at = ?, updated_at = ? WHERE trip_id = ? AND deleted_at IS NULL',
+    now,
+    now,
+    id,
+  );
 }
 
 export async function softDeleteDestination(
@@ -236,6 +245,7 @@ const ENTITY_TABLE: Record<SyncEntity, string> = {
   transport: 'transport',
   meal_details: 'meal_details',
   notes: 'notes',
+  reminders: 'reminders',
 };
 
 /** Records the server's version and cursor position for a row after an accepted mutation. */
@@ -277,6 +287,8 @@ export async function upsertWireRow(
       return upsertMealDetail(db, MealDetailRowSchema.parse(row));
     case 'notes':
       return upsertNote(db, NoteRowSchema.parse(row));
+    case 'reminders':
+      return upsertReminder(db, ReminderRowSchema.parse(row));
     default: {
       const unreachable: never = entity;
       return unreachable;

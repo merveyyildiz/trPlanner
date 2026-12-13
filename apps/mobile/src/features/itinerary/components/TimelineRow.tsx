@@ -19,6 +19,11 @@ import {
   websiteHost,
 } from '@/features/meals/meal-format';
 import type { MealDetail } from '@/features/meals/types';
+import {
+  ReminderBellIcon,
+  withBellLabel,
+  type ReminderBell,
+} from '@/features/reminders/components/ReminderBellIcon';
 import { TransportCardBody } from '@/features/transport/components/TransportCardBody';
 import type { TransportRowModel } from '@/features/transport/transport-model';
 
@@ -63,6 +68,8 @@ export type TimelineRowProps = {
   transport?: TransportRowModel | null;
   /** The meal detail of a `meal` item; a meal without one renders as a generic row. */
   meal?: MealDetail | null;
+  /** An active reminder on this row: a bell, or a slashed bell when notifications are off. */
+  reminderBell?: ReminderBell;
 };
 
 const TIME_COLUMN = 54;
@@ -79,6 +86,7 @@ function TimelineRowBase({
   onAction,
   transport = null,
   meal = null,
+  reminderBell = null,
 }: TimelineRowProps) {
   const theme = useTheme();
   const timed = view.timeLabel !== null;
@@ -147,7 +155,10 @@ function TimelineRowBase({
       : [];
   const baseLabel =
     transport === null ? rowAccessibilityLabel(item, view) : transport.accessibilityLabel;
-  const rowLabel = mealSpoken.length === 0 ? baseLabel : `${baseLabel}, ${mealSpoken.join(', ')}`;
+  const rowLabel = withBellLabel(
+    mealSpoken.length === 0 ? baseLabel : `${baseLabel}, ${mealSpoken.join(', ')}`,
+    reminderBell,
+  );
 
   const cost =
     item.cost_minor !== null && item.cost_currency !== null
@@ -256,7 +267,7 @@ function TimelineRowBase({
             ) : null}
             {transport !== null ? (
               <>
-                <TransportCardBody model={transport} />
+                <TransportCardBody model={transport} reminderBell={reminderBell} />
                 {cost !== null ? (
                   <Text
                     variant="labelMedium"
@@ -282,10 +293,15 @@ function TimelineRowBase({
                     <KindIcon size={14} color={kindIconColor} />
                     <Text variant="labelMedium">{badgeLabel}</Text>
                   </View>
-                  {cost !== null ? (
-                    <Text variant="labelMedium" style={{ color: theme.color.teal }}>
-                      {cost}
-                    </Text>
+                  {reminderBell !== null || cost !== null ? (
+                    <View style={[styles.inline, { gap: theme.space.sm }]}>
+                      {reminderBell !== null ? <ReminderBellIcon bell={reminderBell} /> : null}
+                      {cost !== null ? (
+                        <Text variant="labelMedium" style={{ color: theme.color.teal }}>
+                          {cost}
+                        </Text>
+                      ) : null}
+                    </View>
                   ) : null}
                 </View>
 

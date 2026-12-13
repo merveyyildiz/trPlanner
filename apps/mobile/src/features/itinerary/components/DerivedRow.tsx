@@ -4,6 +4,11 @@ import { BedDouble, ChevronRight, LogIn, LogOut, PlaneLanding } from 'lucide-rea
 import type { StayBand } from '@trplanner/shared';
 
 import {
+  ReminderBellIcon,
+  withBellLabel,
+  type ReminderBell,
+} from '@/features/reminders/components/ReminderBellIcon';
+import {
   arrivalAccessibilityLabel,
   arrivalCarrierLine,
   arrivalRouteTitle,
@@ -24,12 +29,14 @@ export type DerivedRowProps = {
   row: DerivedRowData;
   extras?: DerivedExtras;
   onPress: (row: DerivedRowData) => void;
+  /** Check-in / check-out rows only: an active reminder on that anchor. */
+  reminderBell?: ReminderBell;
 };
 
 const TIME_COLUMN = 54;
 const NODE = 22;
 
-function DerivedRowBase({ row, extras, onPress }: DerivedRowProps) {
+function DerivedRowBase({ row, extras, onPress, reminderBell = null }: DerivedRowProps) {
   const theme = useTheme();
   const isArrival = row.kind === 'arrival';
   const tint = isArrival ? theme.color.kindTransport : theme.color.kindStayEvent;
@@ -42,11 +49,14 @@ function DerivedRowBase({ row, extras, onPress }: DerivedRowProps) {
   const carrier = isArrival ? arrivalCarrierLine(row) : null;
   const offset = isArrival ? offsetBadge(row.dayOffset) : null;
 
-  const label = isArrival
-    ? arrivalAccessibilityLabel(row)
-    : [badgeLabel, row.name, row.time === null ? null : `saat ${row.time}`]
-        .filter((part): part is string => part !== null)
-        .join(', ');
+  const label = withBellLabel(
+    isArrival
+      ? arrivalAccessibilityLabel(row)
+      : [badgeLabel, row.name, row.time === null ? null : `saat ${row.time}`]
+          .filter((part): part is string => part !== null)
+          .join(', '),
+    isArrival ? null : reminderBell,
+  );
 
   return (
     <View style={[styles.row, { gap: theme.space.md }]}>
@@ -106,6 +116,7 @@ function DerivedRowBase({ row, extras, onPress }: DerivedRowProps) {
                 {offset} gün
               </Text>
             ) : null}
+            {!isArrival && reminderBell !== null ? <ReminderBellIcon bell={reminderBell} /> : null}
           </View>
           <Text variant="titleMedium" style={{ marginTop: theme.space.sm }}>
             {title}

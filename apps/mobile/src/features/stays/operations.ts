@@ -5,6 +5,7 @@ import { StayCreatePatch, StayUpdatePatch, stayCostIssue, stayDatesIssue } from 
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
 import { dropQueuedNoteWrites } from '@/features/notes/cascade';
+import { dropQueuedReminderWrites } from '@/features/reminders/cascade';
 import {
   diffFields,
   enqueue,
@@ -210,6 +211,7 @@ export async function deleteStay(db: SQLiteDatabase, id: string): Promise<void> 
     // never-sent ones are dropped here (notes/cascade.ts).
     if (stay.version === 0) {
       await dropQueuedNoteWrites(tx, { stayId: id }, now);
+      await dropQueuedReminderWrites(tx, { stayId: id }, now);
     }
     await softDeleteStay(tx, id, now);
     await enqueue(tx, {

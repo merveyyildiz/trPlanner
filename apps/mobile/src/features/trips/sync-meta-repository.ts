@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { runInTransaction } from '@/features/data/write-queue';
 
-async function getMeta(db: SQLiteDatabase, key: string): Promise<string | null> {
+export async function getMeta(db: SQLiteDatabase, key: string): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>(
     'SELECT value FROM sync_meta WHERE key = ?',
     key,
@@ -10,7 +10,7 @@ async function getMeta(db: SQLiteDatabase, key: string): Promise<string | null> 
   return row?.value ?? null;
 }
 
-async function setMeta(db: SQLiteDatabase, key: string, value: string): Promise<void> {
+export async function setMeta(db: SQLiteDatabase, key: string, value: string): Promise<void> {
   await db.runAsync(
     'INSERT INTO sync_meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
     key,
@@ -49,6 +49,8 @@ export async function ensureDatabaseOwner(db: SQLiteDatabase, userId: string): P
     if (owner !== null) {
       await tx.execAsync(`
         DELETE FROM outbox;
+        DELETE FROM reminders;
+        DELETE FROM scheduled_notifications;
         DELETE FROM notes;
         DELETE FROM meal_details;
         DELETE FROM transport;

@@ -30,6 +30,8 @@ export type StayFormModalProps = {
   /** Check-in default for a new stay: the day the user pressed Ekle on. */
   currentDay: TripDay;
   defaultCurrency: string;
+  /** Focus that time field on open (the reminder section's `Saat ekle`). */
+  focusTime?: 'check_in' | 'check_out';
   onSubmit: (input: StayFormInput) => Promise<void>;
   onClose: () => void;
 };
@@ -41,6 +43,7 @@ export function StayFormModal({
   days,
   currentDay,
   defaultCurrency,
+  focusTime,
   onSubmit,
   onClose,
 }: StayFormModalProps) {
@@ -139,6 +142,7 @@ export function StayFormModal({
         />
         <TextField
           label="Giriş saati (SS:dd)"
+          autoFocus={focusTime === 'check_in'}
           value={values.checkInTime}
           onChangeText={(text) => set('checkInTime', maskTime(text))}
           onBlur={() => touch('checkInTime')}
@@ -167,6 +171,7 @@ export function StayFormModal({
         />
         <TextField
           label="Çıkış saati (SS:dd)"
+          autoFocus={focusTime === 'check_out'}
           value={values.checkOutTime}
           onChangeText={(text) => set('checkOutTime', maskTime(text))}
           onBlur={() => touch('checkOutTime')}

@@ -12,6 +12,7 @@ import {
 } from '@/features/meals/meal-format';
 import { useMealDetail } from '@/features/meals/use-meal';
 import { NotesSection } from '@/features/notes/components/NotesSection';
+import { RemindersSection } from '@/features/reminders/components/RemindersSection';
 import {
   Button,
   Sheet,
@@ -41,6 +42,8 @@ export type ItemDetailSheetProps = {
   onMoveToDay: (item: ItineraryItem) => void;
   onMoveToIdeas: (item: ItineraryItem) => void;
   onPlaceByTime: (item: ItineraryItem) => void;
+  /** `Saat ekle` in the reminder section: the form on its time field (or the day picker for an idea). */
+  onAddTime: (item: ItineraryItem) => void;
   onDelete: (item: ItineraryItem) => void;
 };
 
@@ -55,6 +58,7 @@ export function ItemDetailSheet({
   onMoveToDay,
   onMoveToIdeas,
   onPlaceByTime,
+  onAddTime,
   onDelete,
 }: ItemDetailSheetProps) {
   const theme = useTheme();
@@ -203,6 +207,12 @@ export function ItemDetailSheet({
               onPress={() => void Linking.openURL(meal.website ?? '')}
             />
           ) : null}
+
+          <RemindersSection
+            subject={{ type: 'item', item, transportMode: null }}
+            contextLabel={item.title}
+            onAddTime={() => onAddTime(item)}
+          />
 
           <NotesSection target={{ kind: 'item', itemId: item.id }} contextLabel={item.title} />
 

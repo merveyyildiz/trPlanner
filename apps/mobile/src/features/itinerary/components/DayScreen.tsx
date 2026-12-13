@@ -17,9 +17,14 @@ import { useTripMealDetails } from '@/features/meals/use-meal';
 import { DayNotesStrip } from '@/features/notes/components/DayNotesStrip';
 import { dayContextLabel } from '@/features/notes/note-format';
 import { useNoteCount } from '@/features/notes/use-note-count';
+import { useReminderUi } from '@/features/reminders/components/ReminderUiProvider';
+import { useReminderPlatform } from '@/features/reminders/RemindersProvider';
+import type { ReminderSubject } from '@/features/reminders/subject';
+import { useActiveReminderTargets } from '@/features/reminders/use-reminders';
 import { StayDetailSheet } from '@/features/stays/components/StayDetailSheet';
 import { StayFormModal } from '@/features/stays/components/StayFormModal';
 import { createStay, deleteStay, updateStay } from '@/features/stays/operations';
+import { getStayById } from '@/features/stays/repository';
 import type { StayFormInput } from '@/features/stays/stay-form';
 import type { Stay } from '@/features/stays/types';
 import { useStays } from '@/features/stays/use-stays';
@@ -34,6 +39,7 @@ import {
   updateTransport,
 } from '@/features/transport/operations';
 import type { TransportFormInput } from '@/features/transport/transport-form';
+import { getActiveTransport } from '@/features/transport/repository';
 import type { TransportDetail } from '@/features/transport/types';
 import { cityOfDestination } from '@/features/trips/trip-form';
 import { useTripDetail } from '@/features/trips/use-trips';
@@ -63,7 +69,7 @@ import {
   type DropNeighbours,
   type UpdateItemInput,
 } from '../operations';
-import { getItemsByDayId } from '../repository';
+import { getItemById, getItemsByDayId } from '../repository';
 import { zoneLine } from '../timeline-model';
 import type { ItineraryItem } from '../types';
 import { useIdeas, useItemCounts } from '../use-items';
@@ -79,9 +85,14 @@ import { TimelineList } from './TimelineList';
 import type { RowAction } from './TimelineRow';
 
 type FormState =
-  | { kind: 'item'; item: ItineraryItem | null; initialKind?: ItemKind }
-  | { kind: 'transport'; item: ItineraryItem | null; detail: TransportDetail | null }
-  | { kind: 'stay'; stay: Stay | null }
+  | { kind: 'item'; item: ItineraryItem | null; initialKind?: ItemKind; focusTime?: boolean }
+  | {
+      kind: 'transport';
+      item: ItineraryItem | null;
+      detail: TransportDetail | null;
+      focusTime?: boolean;
+    }
+  | { kind: 'stay'; stay: Stay | null; focusTime?: 'check_in' | 'check_out' }
   | null;
 
 export type DayScreenProps = {
@@ -101,6 +112,8 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
   const db = useDb();
   const toast = useToast();
   const { triggerSync } = useSync();
+  const reminderUi = useReminderUi();
+  const reminderPlatform = useReminderPlatform();
   const mode = dayId === null ? 'ideas' : 'day';
 
   const trip = useTripDetail(tripId);
@@ -109,6 +122,11 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
   const stayList = useStays(tripId);
   const counts = useItemCounts(tripId);
   const meals = useTripMealDetails(tripId);
+  // Bells come from the same SQLite data as the rows (ideas have no timeline, so no bells).
+  const activeReminderKeys = useActiveReminderTargets(dayId);
+  const notificationsOff =
+    reminderPlatform.permission === 'denied' ||
+    (reminderPlatform.permission === 'undetermined' && reminderPlatform.prePromptSeen);
   const list = mode === 'ideas' ? ideas : timeline;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -382,12 +400,21 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
     [db, form, tripId, dayId, toast],
   );
 
+  // The saved transport as the reminder section sees it, for the one-tap suggestion in the toast.
+  const createdSubject = useCallback(
+    async (id: string): Promise<ReminderSubject | null> => {
+      const [item, detail] = await Promise.all([getItemById(db, id), getActiveTransport(db, id)]);
+      return item === null ? null : { type: 'item', item, transportMode: detail?.mode ?? null };
+    },
+    [db],
+  );
+
   const submitTransport = useCallback(
     async (input: TransportFormInput): Promise<void> => {
       const editing = form?.kind === 'transport' ? form.item : null;
       if (editing === null) {
-        await createTransport(db, { tripId, ...input });
-        toast.show({ message: 'Eklendi' });
+        const createdId = await createTransport(db, { tripId, ...input });
+        reminderUi.announceCreated(await createdSubject(createdId));
       } else {
         const result = await updateTransport(db, editing.id, input);
         if (result.detailRetired) {
@@ -396,21 +423,22 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
       }
       setForm(null);
     },
-    [db, form, tripId, toast],
+    [db, form, tripId, toast, reminderUi, createdSubject],
   );
 
   const submitStay = useCallback(
     async (input: StayFormInput): Promise<void> => {
       const editing = form?.kind === 'stay' ? form.stay : null;
       if (editing === null) {
-        await createStay(db, { tripId, ...input });
-        toast.show({ message: 'Eklendi' });
+        const createdId = await createStay(db, { tripId, ...input });
+        const created = await getStayById(db, createdId);
+        reminderUi.announceCreated(created === null ? null : { type: 'stay', stay: created });
       } else {
         await updateStay(db, editing.id, input);
       }
       setForm(null);
     },
-    [db, form, tripId, toast],
+    [db, form, tripId, toast, reminderUi],
   );
 
   const confirmDelete = useCallback(async () => {
@@ -638,6 +666,8 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
         derivedExtras={derivedExtras}
         mode={mode}
         dayTz={dayTz}
+        activeReminderKeys={activeReminderKeys}
+        notificationsOff={notificationsOff}
         onOpen={openItem}
         onOpenDerived={openDerived}
         onReorder={handleReorder}
@@ -668,6 +698,15 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
         onMoveToDay={(item) => handleRowAction('moveToDay', item)}
         onMoveToIdeas={(item) => handleRowAction('moveToIdeas', item)}
         onPlaceByTime={(item) => void placeItemByTime(db, item.id)}
+        onAddTime={(item) => {
+          if (mode === 'ideas') {
+            // The item form has no day or time in Fikirler: placing it on a day comes first.
+            handleRowAction('moveToDay', item);
+            return;
+          }
+          setSelectedId(null);
+          setForm({ kind: 'item', item, focusTime: true });
+        }}
         onDelete={(item) => handleRowAction('delete', item)}
       />
 
@@ -678,6 +717,10 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
         onClose={() => setSelectedId(null)}
         onEdit={(item) => handleRowAction('edit', item)}
         onDelete={(item) => handleRowAction('delete', item)}
+        onAddTime={(item) => {
+          setSelectedId(null);
+          setForm({ kind: 'transport', item, detail: detailFor(item), focusTime: true });
+        }}
         onGoToDeparture={(item) => {
           setSelectedId(null);
           if (item.day_id !== null) goToDay(item.day_id);
@@ -692,6 +735,10 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
           setForm({ kind: 'stay', stay });
         }}
         onDelete={(stay) => setDeleteStayFor(stay)}
+        onAddTime={(stay, anchor) => {
+          setStayId(null);
+          setForm({ kind: 'stay', stay, focusTime: anchor });
+        }}
       />
 
       <DayPickerSheet
@@ -712,6 +759,7 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
           initialKind={itemForm.initialKind}
           context={{ baseDate: mode === 'ideas' ? null : formDate, zone: dayTz }}
           defaultCurrency={defaultCurrency}
+          focusTime={itemForm.focusTime}
           onSubmit={submitItem}
           onClose={() => setForm(null)}
         />
@@ -725,6 +773,7 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
           destinations={destinationCities}
           currentDay={transportFormDay}
           defaultCurrency={defaultCurrency}
+          focusTime={form.focusTime}
           onSubmit={submitTransport}
           onClose={() => setForm(null)}
         />
@@ -736,6 +785,7 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
           days={trip.days}
           currentDay={currentDay}
           defaultCurrency={defaultCurrency}
+          focusTime={form.focusTime}
           onSubmit={submitStay}
           onClose={() => setForm(null)}
         />

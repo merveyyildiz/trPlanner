@@ -15,6 +15,8 @@ import {
 } from '@/features/transport/transport-model';
 import type { MealDetail } from '@/features/meals/types';
 import type { TransportDetail } from '@/features/transport/types';
+import type { ReminderBell } from '@/features/reminders/components/ReminderBellIcon';
+import { activeReminderKey } from '@/features/reminders/types';
 import { Dialog, useTheme } from '@/ui';
 
 import {
@@ -49,6 +51,10 @@ export type TimelineListProps = {
   derivedExtras?: Readonly<Record<string, DerivedExtras>>;
   mode: TimelineMode;
   dayTz: string;
+  /** Keys (`activeReminderKey`) of the rows with an active reminder: they show a bell. */
+  activeReminderKeys?: ReadonlySet<string>;
+  /** Notifications are off on this device (denied, or declined): the bell shows a slash. */
+  notificationsOff?: boolean;
   onOpen: (item: ItineraryItem) => void;
   onOpenDerived?: (row: DerivedRowData) => void;
   /**
@@ -91,6 +97,7 @@ type DraggableRowProps = {
   mode: TimelineMode;
   isFirst: boolean;
   isLast: boolean;
+  reminderBell: ReminderBell;
   onOpen: (item: ItineraryItem) => void;
   onAction: (action: RowAction, item: ItineraryItem) => void;
 };
@@ -104,6 +111,7 @@ const DraggableRow = memo(function DraggableRow({
   mode,
   isFirst,
   isLast,
+  reminderBell,
   onOpen,
   onAction,
 }: DraggableRowProps) {
@@ -117,6 +125,7 @@ const DraggableRow = memo(function DraggableRow({
       mode={mode}
       isFirst={isFirst}
       isLast={isLast}
+      reminderBell={reminderBell}
       onPress={onOpen}
       onLongPress={drag}
       onAction={onAction}
@@ -131,6 +140,8 @@ export function TimelineList({
   derivedExtras,
   mode,
   dayTz,
+  activeReminderKeys,
+  notificationsOff = false,
   onOpen,
   onOpenDerived,
   onReorder,
@@ -285,12 +296,20 @@ export function TimelineList({
 
   const renderItem = useCallback(
     ({ item: entry }: ListRenderItemInfo<DayRow>) => {
+      const bellOf = (key: string): ReminderBell =>
+        activeReminderKeys?.has(key) === true ? (notificationsOff ? 'off' : 'on') : null;
       if (entry.kind === 'derived') {
+        const derived = entry.row;
         return (
           <DerivedTimelineRow
-            row={entry.row}
-            extras={derivedExtras?.[entry.row.rowId]}
+            row={derived}
+            extras={derivedExtras?.[derived.rowId]}
             onPress={handleDerived}
+            reminderBell={
+              derived.kind === 'check_in' || derived.kind === 'check_out'
+                ? bellOf(activeReminderKey('stay', derived.stayId, derived.kind))
+                : null
+            }
           />
         );
       }
@@ -304,6 +323,7 @@ export function TimelineList({
           mode={mode}
           isFirst={item.id === firstId}
           isLast={item.id === lastId}
+          reminderBell={bellOf(activeReminderKey('item', item.id, 'start'))}
           onOpen={onOpen}
           onAction={onAction}
         />
@@ -317,6 +337,8 @@ export function TimelineList({
       mode,
       firstId,
       lastId,
+      activeReminderKeys,
+      notificationsOff,
       onOpen,
       onAction,
       handleDerived,

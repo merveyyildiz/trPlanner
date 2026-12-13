@@ -30,6 +30,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 
 const DEFAULT_MS = 3000;
 const ACTION_MS = 5000;
+const SCREEN_READER_ACTION_MS = 10000;
 // Sits above the tab bar so it never covers the primary navigation.
 const BOTTOM_OFFSET = 96;
 
@@ -64,10 +65,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setToast(options);
       // Screen readers do not re-read a changed text node on their own.
       void AccessibilityInfo.announceForAccessibility(options.message);
-      timer.current = setTimeout(
-        () => setToast(null),
-        options.durationMs ?? (options.action !== undefined ? ACTION_MS : DEFAULT_MS),
-      );
+      const baseMs = options.durationMs ?? (options.action !== undefined ? ACTION_MS : DEFAULT_MS);
+      const start = (ms: number): void => {
+        timer.current = setTimeout(() => setToast(null), ms);
+      };
+      start(baseMs);
+      if (options.action !== undefined && options.durationMs === undefined) {
+        // A screen-reader user needs longer to find and activate the action.
+        const handle = timer.current;
+        void Promise.resolve(AccessibilityInfo.isScreenReaderEnabled?.())
+          .then((enabled) => {
+            if (enabled === true && timer.current === handle) {
+              clearTimer();
+              start(SCREEN_READER_ACTION_MS);
+            }
+          })
+          .catch(() => undefined);
+      }
     },
     [clearTimer],
   );

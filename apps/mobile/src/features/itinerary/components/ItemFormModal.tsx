@@ -38,6 +38,8 @@ export type ItemFormModalProps = {
   initialKind?: ItemKind;
   /** The item's meal detail, when editing a meal that has one. */
   meal?: MealDetail | null;
+  /** Focus the start time on open (the reminder section's `Saat ekle`). */
+  focusTime?: boolean;
   /** `meal` is passed (as 2nd argument) only when the kind is `meal`. */
   onSubmit: (input: UpdateItemInput, meal?: MealDetailInput) => Promise<void>;
   onClose: () => void;
@@ -59,6 +61,7 @@ export function ItemFormModal({
   defaultCurrency,
   initialKind,
   meal = null,
+  focusTime = false,
   onSubmit,
   onClose,
 }: ItemFormModalProps) {
@@ -235,6 +238,7 @@ export function ItemFormModal({
               <TextField
                 label={isMeal ? 'Saat / rezervasyon saati (SS:dd)' : 'Başlangıç saati (SS:dd)'}
                 value={values.start}
+                autoFocus={focusTime}
                 onChangeText={(text) => set('start', maskTime(text))}
                 onBlur={() => touch('start')}
                 placeholder="Saat ekle"

@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { formatReminderOffset } from '@/features/reminders/offset-format';
 import type { ConflictEntry } from '@/features/trips/trip-types';
 
 export const FIELD_LABELS: Record<string, string> = {
@@ -51,6 +52,7 @@ export const FIELD_LABELS: Record<string, string> = {
   website: 'Web sitesi',
   body: 'Not metni',
   pinned: 'Sabitlenmiş',
+  offset_minutes: 'Hatırlatma zamanı',
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -62,6 +64,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   transport: 'Ulaşım',
   meal_details: 'Öğün',
   notes: 'Not',
+  reminders: 'Hatırlatma',
 };
 
 export type ConflictGroup = {
@@ -129,6 +132,9 @@ export function formatConflictValue(value: string | null, field: string | null =
   if (typeof parsed === 'boolean') {
     return parsed ? 'Evet' : 'Hayır';
   }
+  if (field === 'offset_minutes' && typeof parsed === 'number') {
+    return formatReminderOffset(parsed);
+  }
   if (field === 'meal_type' && typeof parsed === 'string') {
     return MEAL_TYPE_LABELS[parsed] ?? parsed;
   }
@@ -189,6 +195,17 @@ export async function getRecordTitle(
         entityId,
       );
       return row === null ? entityLabel(entity) : firstLine(row.body);
+    }
+    case 'reminders': {
+      // A reminder has no title of its own; the event it points at carries it.
+      const row = await db.getFirstAsync<{ title: string | null }>(
+        `SELECT COALESCE(i.title, s.name) AS title FROM reminders r
+           LEFT JOIN itinerary_items i ON i.id = r.item_id
+           LEFT JOIN stays s ON s.id = r.stay_id
+          WHERE r.id = ?`,
+        entityId,
+      );
+      return row?.title ?? entityLabel(entity);
     }
     case 'meal_details':
     case 'transport': {

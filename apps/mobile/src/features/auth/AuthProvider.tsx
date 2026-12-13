@@ -10,6 +10,8 @@ import {
 import type { AuthResponse, MeResponse, UserDto } from '@trplanner/shared';
 
 import { apiClient, setSessionExpiredHandler, type ApiError } from '@/api/client';
+import { notificationAdapter } from '@/features/reminders/notifications/notifications-adapter';
+import { stopRemindersAndCancelAll } from '@/features/reminders/reminder-lifecycle';
 import {
   clearAll,
   getCachedUser,
@@ -39,7 +41,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
 
   useEffect(() => {
-    setSessionExpiredHandler(() => setState({ status: 'unauthenticated' }));
+    setSessionExpiredHandler(() => {
+      // The OS keeps scheduled notifications after sign-out; cancel before the state flips.
+      void stopRemindersAndCancelAll(notificationAdapter);
+      setState({ status: 'unauthenticated' });
+    });
     return () => setSessionExpiredHandler(null);
   }, []);
 
@@ -117,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await apiClient.postAuth<undefined>('/auth/logout', async () => ({
       refreshToken: (await getRefreshToken()) ?? '',
     }));
+    await stopRemindersAndCancelAll(notificationAdapter);
     await clearAll();
     setState({ status: 'unauthenticated' });
   }, []);

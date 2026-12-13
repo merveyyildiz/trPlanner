@@ -33,3 +33,25 @@ jest.mock('react-native-reanimated', () => {
     cancelAnimation: () => undefined,
   };
 });
+
+// expo-notifications needs its native module at import time. Tests of the reconcile engine inject a
+// fake adapter instead; this stub only keeps modules that import the real adapter loadable.
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { HIGH: 4 },
+  SchedulableTriggerInputTypes: { DATE: 'date', TIME_INTERVAL: 'timeInterval' },
+  DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  getPermissionsAsync: jest.fn(async () => ({ status: 'undetermined' })),
+  requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  getExactAlarmPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  requestExactAlarmPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  getAllScheduledNotificationsAsync: jest.fn(async () => []),
+  scheduleNotificationAsync: jest.fn(async () => 'id'),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
+  dismissAllNotificationsAsync: jest.fn(async () => undefined),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  getLastNotificationResponse: jest.fn(() => null),
+  clearLastNotificationResponse: jest.fn(),
+}));

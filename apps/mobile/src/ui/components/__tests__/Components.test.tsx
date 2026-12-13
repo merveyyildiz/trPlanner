@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
@@ -53,5 +54,27 @@ describe('Banner', () => {
   it('has no dismiss button unless dismissible', () => {
     renderThemed(<Banner variant="error" message="Sync failed" />);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('renders one action button with a 44pt target and runs it', () => {
+    const onPress = jest.fn();
+    renderThemed(
+      <Banner
+        variant="warning"
+        message="Bildirimler kapalı."
+        action={{ label: 'Ayarları aç', onPress }}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Ayarları aç' });
+    expect(StyleSheet.flatten(button.props.style).minHeight).toBe(44);
+    fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the dismiss button with a custom label', () => {
+    renderThemed(
+      <Banner variant="info" message="İpucu" onDismiss={jest.fn()} dismissLabel="Uyarıyı kapat" />,
+    );
+    expect(screen.getByRole('button', { name: 'Uyarıyı kapat' })).toBeTruthy();
   });
 });

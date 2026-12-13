@@ -3,6 +3,11 @@ import { Clock, Info } from 'lucide-react-native';
 
 import { Text, useTheme, withOpacity } from '@/ui';
 
+import {
+  ReminderBellIcon,
+  type ReminderBell,
+} from '@/features/reminders/components/ReminderBellIcon';
+
 import type { TransportRowModel } from '../transport-model';
 import { modeIcon } from './mode-icons';
 
@@ -10,24 +15,33 @@ import { modeIcon } from './mode-icons';
  * The card content of a transport row: mode badge, route, meta line. Presentation only; the row
  * (TimelineRow) owns the press target, the time column and the copy button.
  */
-export function TransportCardBody({ model }: { model: TransportRowModel }) {
+export function TransportCardBody({
+  model,
+  reminderBell = null,
+}: {
+  model: TransportRowModel;
+  reminderBell?: ReminderBell;
+}) {
   const theme = useTheme();
   const Icon = modeIcon(model.mode);
   const tint = theme.color.kindTransport;
   return (
     <>
-      <View
-        style={[
-          styles.badge,
-          {
-            backgroundColor: withOpacity(tint, 0.15),
-            borderRadius: theme.radius.full,
-            gap: theme.space.xs,
-          },
-        ]}
-      >
-        <Icon size={14} color={tint} />
-        <Text variant="labelMedium">{model.modeLabel}</Text>
+      <View style={styles.badgeLine}>
+        <View
+          style={[
+            styles.badge,
+            {
+              backgroundColor: withOpacity(tint, 0.15),
+              borderRadius: theme.radius.full,
+              gap: theme.space.xs,
+            },
+          ]}
+        >
+          <Icon size={14} color={tint} />
+          <Text variant="labelMedium">{model.modeLabel}</Text>
+        </View>
+        {reminderBell !== null ? <ReminderBellIcon bell={reminderBell} /> : null}
       </View>
 
       <Text variant="titleMedium" style={{ marginTop: theme.space.sm }}>
@@ -82,6 +96,7 @@ export function TransportCardBody({ model }: { model: TransportRowModel }) {
 }
 
 const styles = StyleSheet.create({
+  badgeLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',

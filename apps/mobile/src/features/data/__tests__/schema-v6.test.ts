@@ -63,7 +63,6 @@ describe('SQLite V6: meal_details + notes', () => {
 
     const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
     expect(version?.user_version).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(6);
     const tables = (
       await db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
     ).map((row) => row.name);

@@ -65,6 +65,19 @@ describe('Toast', () => {
     expect(screen.queryByText('Silindi')).toBeNull();
   });
 
+  it('keeps an action toast for 10 s when a screen reader is on', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    setup();
+    fireEvent.press(screen.getByLabelText('show undo'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => jest.advanceTimersByTime(9500));
+    expect(screen.getByText('Taşındı')).toBeTruthy();
+    act(() => jest.advanceTimersByTime(600));
+    expect(screen.queryByText('Taşındı')).toBeNull();
+  });
+
   it('keeps an action toast for 5 s and runs the action once', () => {
     const onUndo = jest.fn();
     setup(onUndo);

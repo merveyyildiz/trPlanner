@@ -43,6 +43,8 @@ export type TransportFormModalProps = {
   /** Departure day for a new transport (the day the user pressed Ekle on) / the item's day. */
   currentDay: TripDay;
   defaultCurrency: string;
+  /** Focus the departure time on open (the reminder section's `Saat ekle`). */
+  focusTime?: boolean;
   onSubmit: (input: TransportFormInput) => Promise<void>;
   onClose: () => void;
 };
@@ -101,6 +103,7 @@ export function TransportFormModal({
   destinations,
   currentDay,
   defaultCurrency,
+  focusTime = false,
   onSubmit,
   onClose,
 }: TransportFormModalProps) {
@@ -271,6 +274,7 @@ export function TransportFormModal({
         />
         <TextField
           label="Kalkış saati (SS:dd)"
+          autoFocus={focusTime}
           value={values.depTime}
           onChangeText={(text) => set('depTime', maskTime(text))}
           onBlur={() => touch('depTime')}

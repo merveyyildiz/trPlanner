@@ -4,7 +4,7 @@ import { migrateLegacyItems } from './migrations/items-to-itinerary';
 
 // SCHEMA_V1..V4 are exported only so upgrade tests can build a legacy database.
 // Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export const SCHEMA_V1 = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -280,6 +280,45 @@ export const SCHEMA_V6 = `
   CREATE INDEX IF NOT EXISTS notes_stay_id_idx ON notes(stay_id);
 `;
 
+// ADR 0021. `reminders` mirrors PostgreSQL without user_id and carries the same CHECKs (exactly one
+// target, anchor fits the target, offset range) so a bad write fails locally. `enabled` is INTEGER
+// 0/1; repositories map it. `scheduled_notifications` is device-only and never synced: a projection
+// of what was last handed to the OS, for the debug list and "scheduled for" lines (ADR 0020 Part 4).
+// It has no FK to reminders on purpose: a row must outlive a deleted reminder until it is cancelled.
+export const SCHEMA_V7 = `
+  CREATE TABLE IF NOT EXISTS reminders (
+    id TEXT PRIMARY KEY NOT NULL,
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    item_id TEXT REFERENCES itinerary_items(id),
+    stay_id TEXT REFERENCES stays(id),
+    anchor TEXT NOT NULL CHECK(anchor IN ('start', 'check_in', 'check_out')),
+    offset_minutes INTEGER NOT NULL CHECK(offset_minutes >= 0 AND offset_minutes <= 10080),
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    CHECK((item_id IS NOT NULL) + (stay_id IS NOT NULL) = 1),
+    CHECK((item_id IS NOT NULL AND anchor = 'start') OR (stay_id IS NOT NULL AND anchor IN ('check_in', 'check_out')))
+  );
+  CREATE INDEX IF NOT EXISTS reminders_server_seq_idx ON reminders(server_seq);
+  CREATE INDEX IF NOT EXISTS reminders_trip_id_idx ON reminders(trip_id);
+  CREATE INDEX IF NOT EXISTS reminders_item_id_idx ON reminders(item_id);
+  CREATE INDEX IF NOT EXISTS reminders_stay_id_idx ON reminders(stay_id);
+
+  CREATE TABLE IF NOT EXISTS scheduled_notifications (
+    key TEXT PRIMARY KEY NOT NULL,
+    reminder_id TEXT NOT NULL,
+    trip_id TEXT NOT NULL,
+    fire_at TEXT NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT,
+    scheduled_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS scheduled_notifications_reminder_id_idx ON scheduled_notifications(reminder_id);
+`;
+
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   // Connection settings must be applied outside the migration transaction.
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -320,6 +359,10 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     if (version < 6) {
       // Purely additive, like V5.
       await db.execAsync(SCHEMA_V6);
+    }
+    if (version < 7) {
+      // Purely additive, like V5 and V6.
+      await db.execAsync(SCHEMA_V7);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

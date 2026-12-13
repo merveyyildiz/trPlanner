@@ -12,6 +12,7 @@ const CHILD_TABLES = [
   'transport',
   'meal_details',
   'notes',
+  'reminders',
 ] as const;
 
 /**

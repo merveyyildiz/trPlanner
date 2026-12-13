@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 
 import { DatabaseProvider } from '@/features/data/DatabaseProvider';
+import { ReminderUiProvider } from '@/features/reminders/components/ReminderUiProvider';
+import { RemindersProvider } from '@/features/reminders/RemindersProvider';
 import { SyncProvider } from '@/features/sync/SyncProvider';
 import { useStackScreenOptions } from '@/ui/navigation';
 
@@ -23,14 +25,22 @@ export default function AppLayout() {
   return (
     <DatabaseProvider>
       <SyncProvider>
-        <SheetHost>
-          <Stack screenOptions={options}>
-            <Stack.Screen name="trips" options={{ headerShown: false }} />
-            <Stack.Screen name="profile" options={{ title: 'Profil' }} />
-            <Stack.Screen name="dev/gallery" options={{ title: 'Component gallery' }} />
-            <Stack.Screen name="dev/sync-debug" options={{ title: 'Sync Debug' }} />
-          </Stack>
-        </SheetHost>
+        <RemindersProvider>
+          <ReminderUiProvider>
+            <SheetHost>
+              <Stack screenOptions={options}>
+                <Stack.Screen name="trips" options={{ headerShown: false }} />
+                <Stack.Screen name="profile" options={{ title: 'Profil' }} />
+                <Stack.Screen name="dev/gallery" options={{ title: 'Component gallery' }} />
+                <Stack.Screen name="dev/sync-debug" options={{ title: 'Sync Debug' }} />
+                <Stack.Screen
+                  name="dev/notifications-debug"
+                  options={{ title: 'Bildirim Debug' }}
+                />
+              </Stack>
+            </SheetHost>
+          </ReminderUiProvider>
+        </RemindersProvider>
       </SyncProvider>
     </DatabaseProvider>
   );

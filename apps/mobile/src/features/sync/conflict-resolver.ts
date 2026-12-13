@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { SyncEntity, getSyncEntityMeta } from '@trplanner/shared';
+import { REMINDERS_PER_TARGET_MAX, SyncEntity, getSyncEntityMeta } from '@trplanner/shared';
 
 import { softDeleteItem } from '@/features/itinerary/repository';
 import { emitLocalWrite } from '@/features/data/data-events';
@@ -8,6 +8,7 @@ import { runInTransaction } from '@/features/data/write-queue';
 import { restoreMealDetail, tombstoneMealDetail } from '@/features/meals/cascade';
 import { softDeleteMealDetail } from '@/features/meals/repository';
 import { softDeleteNote } from '@/features/notes/repository';
+import { softDeleteReminder } from '@/features/reminders/repository';
 import { softDeleteStay } from '@/features/stays/repository';
 import { restoreTransportDetail, tombstoneTransportDetail } from '@/features/transport/cascade';
 import { softDeleteTransport } from '@/features/transport/repository';
@@ -43,6 +44,7 @@ const TABLES: Record<SyncEntity, string> = {
   transport: 'transport',
   meal_details: 'meal_details',
   notes: 'notes',
+  reminders: 'reminders',
 };
 
 // Columns accepted by each entity's create patch; a restored copy is built from exactly these.
@@ -100,6 +102,7 @@ const CREATE_FIELDS: Record<SyncEntity, readonly string[]> = {
   ],
   meal_details: ['trip_id', 'meal_type', 'party_size', 'website'],
   notes: ['trip_id', 'day_id', 'item_id', 'stay_id', 'body', 'pinned'],
+  reminders: ['trip_id', 'item_id', 'stay_id', 'anchor', 'offset_minutes', 'enabled'],
 };
 
 type Row = Record<string, unknown>;
@@ -110,6 +113,9 @@ async function readRow(db: SQLiteDatabase, entity: SyncEntity, id: string): Prom
   if (row !== null && entity === 'notes') {
     // SQLite stores the flag as 0/1; the wire and the conflict values use a boolean.
     row.pinned = row.pinned === 1 || row.pinned === true;
+  }
+  if (row !== null && entity === 'reminders') {
+    row.enabled = row.enabled === 1 || row.enabled === true;
   }
   return row;
 }
@@ -247,6 +253,9 @@ async function resolveRecord(
       case 'notes':
         await softDeleteNote(tx, entityId, now);
         break;
+      case 'reminders':
+        await softDeleteReminder(tx, entityId, now);
+        break;
       default: {
         const unreachable: never = entity;
         return unreachable;
@@ -288,6 +297,10 @@ async function resolveRecord(
   if (entity === 'notes') {
     await retargetOrphanedNote(tx, createPatch);
   }
+  if (entity === 'reminders' && !(await reminderTargetIsLive(tx, createPatch))) {
+    // A reminder of a deleted event has no meaning and would be hidden at once: nothing to restore.
+    throw new Error('Kayıt geri yüklenemedi.');
+  }
   const checked = getSyncEntityMeta(entity).createSchema.safeParse(createPatch);
   if (!checked.success) {
     throw new Error('Kayıt geri yüklenemedi.');
@@ -309,6 +322,92 @@ async function resolveRecord(
   if (entity === 'itinerary_items' && createPatch.kind === 'meal') {
     await restoreDetailCopy(tx, 'meal_details', entityId, newId, now);
   }
+  if (entity === 'itinerary_items' || entity === 'stays') {
+    await restoreReminderCopies(tx, entity, entityId, newId, now);
+  }
+}
+
+/**
+ * The restored item/stay keeps its reminders: copies under the new target id, queued after the
+ * target's create so the server finds the parent. The server cascades a target delete to its
+ * reminders with the same `deleted_at`, so rows still live (cascade not pulled yet) and rows
+ * tombstoned by that cascade come back; a reminder the user deleted earlier stays deleted. At most
+ * REMINDERS_PER_TARGET_MAX are copied and a repeated (anchor, offset) is skipped (ADR 0021).
+ */
+async function restoreReminderCopies(
+  tx: SQLiteDatabase,
+  entity: 'itinerary_items' | 'stays',
+  oldId: string,
+  newId: string,
+  now: string,
+): Promise<void> {
+  const [targetTable, column] =
+    entity === 'itinerary_items'
+      ? (['itinerary_items', 'item_id'] as const)
+      : (['stays', 'stay_id'] as const);
+  // Table and column names come from the two literals above, never from input.
+  const rows = await tx.getAllAsync<Row>(
+    `SELECT * FROM reminders
+      WHERE ${column} = ?
+        AND (deleted_at IS NULL
+             OR deleted_at = (SELECT deleted_at FROM ${targetTable} WHERE id = ?))
+      ORDER BY offset_minutes DESC, id ASC`,
+    oldId,
+    oldId,
+  );
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (seen.size >= REMINDERS_PER_TARGET_MAX) break;
+    // The user's own edits of this reminder (an offset they changed) win over the server copy. When
+    // the target's delete cascaded to the reminder, a pending edit became a `delete_vs_edit`
+    // conflict whose `my_value` is the whole patch; field conflicts carry one field each.
+    const mine: Row = {};
+    for (const conflict of await getConflictsForEntity(tx, 'reminders', String(row.id))) {
+      if (conflict.conflict_type === 'field' && conflict.field_name !== null) {
+        mine[conflict.field_name] = parseConflictValue(conflict.my_value);
+      } else if (conflict.conflict_type === 'delete_vs_edit') {
+        Object.assign(mine, asRecord(parseConflictValue(conflict.my_value)));
+      }
+    }
+    const source: Row = { ...row, enabled: row.enabled === 1 || row.enabled === true, ...mine };
+    const createPatch: Row = {};
+    for (const field of CREATE_FIELDS.reminders) {
+      createPatch[field] = source[field] ?? null;
+    }
+    createPatch[column] = newId;
+    // After merging: the edited offset is what the copy will have, so that is what must be unique.
+    const signature = `${String(createPatch.anchor)}:${String(createPatch.offset_minutes)}`;
+    if (seen.has(signature)) continue;
+    const checked = getSyncEntityMeta('reminders').createSchema.safeParse(createPatch);
+    if (!checked.success) continue;
+    const copyId = randomUUID();
+    await upsertWireRow(tx, 'reminders', {
+      ...createPatch,
+      id: copyId,
+      version: 0,
+      server_seq: 0,
+      created_at: now,
+      updated_at: now,
+      deleted_at: null,
+    });
+    await queue(tx, 'reminders', copyId, 'create', asRecord(checked.data), 0, {}, now);
+    await removeConflictsForEntity(tx, 'reminders', String(row.id));
+    seen.add(signature);
+  }
+}
+
+async function reminderTargetIsLive(tx: SQLiteDatabase, createPatch: Row): Promise<boolean> {
+  const [table, id] =
+    typeof createPatch.item_id === 'string'
+      ? (['itinerary_items', createPatch.item_id] as const)
+      : (['stays', createPatch.stay_id] as const);
+  if (typeof id !== 'string') return false;
+  // Table names come from the two literals above, never from input.
+  const live = await tx.getFirstAsync<{ id: string }>(
+    `SELECT id FROM ${table} WHERE id = ? AND deleted_at IS NULL`,
+    id,
+  );
+  return live !== null;
 }
 
 const NOTE_TARGETS = [

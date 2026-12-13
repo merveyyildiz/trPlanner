@@ -5,6 +5,7 @@ import { CopyRefButton } from '@/features/itinerary/components/CopyRefButton';
 import { formatMoney } from '@/features/itinerary/item-format';
 import { dateWithWeekday, spellOut } from '@/features/transport/transport-model';
 import { NotesSection } from '@/features/notes/components/NotesSection';
+import { RemindersSection } from '@/features/reminders/components/RemindersSection';
 import { Button, Sheet, Text, useTheme, withOpacity } from '@/ui';
 
 import { nightsLabel } from '../stay-form';
@@ -16,9 +17,17 @@ export type StayDetailSheetProps = {
   onClose: () => void;
   onEdit: (stay: Stay) => void;
   onDelete: (stay: Stay) => void;
+  /** `Saat ekle` in the reminder section: the stay form on the chosen time field. */
+  onAddTime: (stay: Stay, anchor: 'check_in' | 'check_out') => void;
 };
 
-export function StayDetailSheet({ stay, onClose, onEdit, onDelete }: StayDetailSheetProps) {
+export function StayDetailSheet({
+  stay,
+  onClose,
+  onEdit,
+  onDelete,
+  onAddTime,
+}: StayDetailSheetProps) {
   const theme = useTheme();
   const tint = theme.color.kindStayEvent;
   const nights = stay === null ? null : nightsLabel(stay.check_in_date, stay.check_out_date);
@@ -92,6 +101,14 @@ export function StayDetailSheet({ stay, onClose, onEdit, onDelete }: StayDetailS
               onPress={() => void Linking.openURL(stay.booking_url ?? '')}
             />
           ) : null}
+
+          <RemindersSection
+            subject={{ type: 'stay', stay }}
+            contextLabel={stay.name}
+            onAddTime={(anchor) =>
+              onAddTime(stay, anchor === 'check_out' ? 'check_out' : 'check_in')
+            }
+          />
 
           <NotesSection target={{ kind: 'stay', stayId: stay.id }} contextLabel={stay.name} />
 

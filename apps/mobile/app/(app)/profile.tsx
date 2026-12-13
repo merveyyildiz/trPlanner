@@ -5,6 +5,7 @@ import { Bug } from 'lucide-react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { usePendingChanges } from '@/features/auth/usePendingChanges';
 import { useDb } from '@/features/data/DatabaseProvider';
+import { isDevToolsEnabled } from '@/features/dev/dev-tools';
 import { getOutboxCount } from '@/features/trips/outbox-repository';
 import { Banner, Button, Card, ListRow, Screen, Skeleton, Text, useTheme } from '@/ui';
 
@@ -81,6 +82,15 @@ export default function ProfileScreen() {
           icon={Bug}
           onPress={() => router.push('/dev/sync-debug')}
           accessibilityHint="Geliştirici eşitleme ekranını açar"
+        />
+      ) : null}
+      {isDevToolsEnabled() ? (
+        <ListRow
+          title="Bildirim Debug"
+          subtitle="Planlı bildirimler ve izin durumu"
+          icon={Bug}
+          onPress={() => router.push('/dev/notifications-debug')}
+          accessibilityHint="Geliştirici bildirim ekranını açar"
         />
       ) : null}
       {__DEV__ ? (
