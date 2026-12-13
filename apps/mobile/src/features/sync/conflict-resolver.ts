@@ -8,6 +8,11 @@ import { runInTransaction } from '@/features/data/write-queue';
 import { restoreMealDetail, tombstoneMealDetail } from '@/features/meals/cascade';
 import { softDeleteMealDetail } from '@/features/meals/repository';
 import { softDeleteNote } from '@/features/notes/repository';
+import {
+  getRestorableExpenses,
+  softDeleteBudget,
+  softDeleteExpense,
+} from '@/features/expenses/repository';
 import { softDeleteReminder } from '@/features/reminders/repository';
 import { softDeleteStay } from '@/features/stays/repository';
 import { restoreTransportDetail, tombstoneTransportDetail } from '@/features/transport/cascade';
@@ -45,6 +50,8 @@ const TABLES: Record<SyncEntity, string> = {
   meal_details: 'meal_details',
   notes: 'notes',
   reminders: 'reminders',
+  expenses: 'expenses',
+  expense_budgets: 'expense_budgets',
 };
 
 // Columns accepted by each entity's create patch; a restored copy is built from exactly these.
@@ -103,6 +110,18 @@ const CREATE_FIELDS: Record<SyncEntity, readonly string[]> = {
   meal_details: ['trip_id', 'meal_type', 'party_size', 'website'],
   notes: ['trip_id', 'day_id', 'item_id', 'stay_id', 'body', 'pinned'],
   reminders: ['trip_id', 'item_id', 'stay_id', 'anchor', 'offset_minutes', 'enabled'],
+  expenses: [
+    'trip_id',
+    'item_id',
+    'stay_id',
+    'category',
+    'amount_minor',
+    'currency',
+    'spent_on',
+    'title',
+    'note',
+  ],
+  expense_budgets: ['trip_id', 'category', 'currency', 'amount_minor'],
 };
 
 type Row = Record<string, unknown>;
@@ -256,6 +275,12 @@ async function resolveRecord(
       case 'reminders':
         await softDeleteReminder(tx, entityId, now);
         break;
+      case 'expenses':
+        await softDeleteExpense(tx, entityId, now);
+        break;
+      case 'expense_budgets':
+        await softDeleteBudget(tx, entityId, now);
+        break;
       default: {
         const unreachable: never = entity;
         return unreachable;
@@ -297,6 +322,22 @@ async function resolveRecord(
   if (entity === 'notes') {
     await retargetOrphanedNote(tx, createPatch);
   }
+  if (entity === 'expenses') {
+    // A link to a record that is gone would hide the copy at once; the money record stays, unlinked.
+    for (const [column, table] of [
+      ['item_id', 'itinerary_items'],
+      ['stay_id', 'stays'],
+    ] as const) {
+      const targetId = createPatch[column];
+      if (typeof targetId !== 'string') continue;
+      // Table names come from the fixed list above, never from input.
+      const live = await tx.getFirstAsync<{ id: string }>(
+        `SELECT id FROM ${table} WHERE id = ? AND deleted_at IS NULL`,
+        targetId,
+      );
+      if (live === null) createPatch[column] = null;
+    }
+  }
   if (entity === 'reminders' && !(await reminderTargetIsLive(tx, createPatch))) {
     // A reminder of a deleted event has no meaning and would be hidden at once: nothing to restore.
     throw new Error('Kayıt geri yüklenemedi.');
@@ -324,6 +365,62 @@ async function resolveRecord(
   }
   if (entity === 'itinerary_items' || entity === 'stays') {
     await restoreReminderCopies(tx, entity, entityId, newId, now);
+    await restoreExpenseCopies(tx, entity, entityId, newId, now);
+  }
+}
+
+/**
+ * Decision 6 = B (ADR 0023): the restored item/stay keeps its expenses. They are still on the
+ * device, hidden by the live-parent join, so each comes back as a create under the new target id,
+ * queued after the target's create. Rows the server cascaded together with the target and rows
+ * still live come back; an expense the user deleted earlier stays deleted. The user's own
+ * unresolved edits of an expense (conflicts) win over the server copy and are then closed.
+ */
+async function restoreExpenseCopies(
+  tx: SQLiteDatabase,
+  entity: 'itinerary_items' | 'stays',
+  oldId: string,
+  newId: string,
+  now: string,
+): Promise<void> {
+  const column = entity === 'itinerary_items' ? 'item_id' : 'stay_id';
+  const rows = await getRestorableExpenses(
+    tx,
+    entity === 'itinerary_items'
+      ? { kind: 'item', itemId: oldId }
+      : { kind: 'stay', stayId: oldId },
+  );
+  for (const row of rows) {
+    const mine: Row = {};
+    for (const conflict of await getConflictsForEntity(tx, 'expenses', row.id)) {
+      if (conflict.conflict_type === 'field' && conflict.field_name !== null) {
+        mine[conflict.field_name] = parseConflictValue(conflict.my_value);
+      } else if (conflict.conflict_type === 'delete_vs_edit') {
+        Object.assign(mine, asRecord(parseConflictValue(conflict.my_value)));
+      }
+    }
+    const source: Row = { ...row, ...mine };
+    const createPatch: Row = {};
+    for (const field of CREATE_FIELDS.expenses) {
+      createPatch[field] = source[field] ?? null;
+    }
+    createPatch.item_id = null;
+    createPatch.stay_id = null;
+    createPatch[column] = newId;
+    const checked = getSyncEntityMeta('expenses').createSchema.safeParse(createPatch);
+    if (!checked.success) continue;
+    const copyId = randomUUID();
+    await upsertWireRow(tx, 'expenses', {
+      ...createPatch,
+      id: copyId,
+      version: 0,
+      server_seq: 0,
+      created_at: now,
+      updated_at: now,
+      deleted_at: null,
+    });
+    await queue(tx, 'expenses', copyId, 'create', asRecord(checked.data), 0, {}, now);
+    await removeConflictsForEntity(tx, 'expenses', row.id);
   }
 }
 

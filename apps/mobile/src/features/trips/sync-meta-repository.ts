@@ -49,6 +49,8 @@ export async function ensureDatabaseOwner(db: SQLiteDatabase, userId: string): P
     if (owner !== null) {
       await tx.execAsync(`
         DELETE FROM outbox;
+        DELETE FROM expenses;
+        DELETE FROM expense_budgets;
         DELETE FROM reminders;
         DELETE FROM scheduled_notifications;
         DELETE FROM notes;

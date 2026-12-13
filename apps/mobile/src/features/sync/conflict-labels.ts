@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { expenseCategoryLabel } from '@/features/expenses/types';
+import { formatMoney } from '@/features/itinerary/item-format';
 import { formatReminderOffset } from '@/features/reminders/offset-format';
 import type { ConflictEntry } from '@/features/trips/trip-types';
 
@@ -53,6 +55,18 @@ export const FIELD_LABELS: Record<string, string> = {
   body: 'Not metni',
   pinned: 'Sabitlenmiş',
   offset_minutes: 'Hatırlatma zamanı',
+  amount_minor: 'Tutar',
+  currency: 'Para birimi',
+  category: 'Kategori',
+  spent_on: 'Tarih',
+  note: 'Not',
+  item_id: 'Bağlantı',
+  stay_id: 'Bağlantı',
+};
+
+// Labels that differ per record type (a budget's amount is not an expense's amount).
+const ENTITY_FIELD_LABELS: Record<string, Record<string, string>> = {
+  expense_budgets: { amount_minor: 'Bütçe tutarı' },
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -65,6 +79,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   meal_details: 'Öğün',
   notes: 'Not',
   reminders: 'Hatırlatma',
+  expenses: 'Harcama',
+  expense_budgets: 'Bütçe',
 };
 
 export type ConflictGroup = {
@@ -94,8 +110,12 @@ export function groupConflicts(conflicts: readonly ConflictEntry[]): ConflictGro
   return [...groups.values()];
 }
 
-export function fieldLabel(field: string): string {
-  return FIELD_LABELS[field] ?? field;
+export function fieldLabel(field: string, entity: string | null = null): string {
+  return (
+    (entity === null ? undefined : ENTITY_FIELD_LABELS[entity]?.[field]) ??
+    FIELD_LABELS[field] ??
+    field
+  );
 }
 
 export function entityLabel(entity: string): string {
@@ -124,10 +144,30 @@ const MEAL_TYPE_LABELS: Record<string, string> = {
   drinks: 'İçki',
 };
 
-export function formatConflictValue(value: string | null, field: string | null = null): string {
+/**
+ * `currency` is the currency of the same record (the paired conflict row or the stored row); an
+ * amount without one is shown as the plain number, never guessed.
+ */
+export function formatConflictValue(
+  value: string | null,
+  field: string | null = null,
+  currency: string | null = null,
+): string {
   const parsed = parseConflictValue(value);
+  if ((field === 'item_id' || field === 'stay_id') && (parsed === null || parsed === '')) {
+    return 'Bağlantı yok';
+  }
   if (parsed === null || parsed === undefined || parsed === '') {
     return 'Boş';
+  }
+  if (field === 'amount_minor' && typeof parsed === 'number' && currency !== null) {
+    return formatMoney(parsed, currency);
+  }
+  if (field === 'category' && typeof parsed === 'string') {
+    return expenseCategoryLabel(parsed);
+  }
+  if ((field === 'item_id' || field === 'stay_id') && typeof parsed === 'string') {
+    return 'Bağlı kayıt';
   }
   if (typeof parsed === 'boolean') {
     return parsed ? 'Evet' : 'Hayır';
@@ -206,6 +246,21 @@ export async function getRecordTitle(
         entityId,
       );
       return row?.title ?? entityLabel(entity);
+    }
+    case 'expenses': {
+      // Own title, else the category label.
+      const row = await db.getFirstAsync<{ title: string | null; category: string }>(
+        'SELECT title, category FROM expenses WHERE id = ?',
+        entityId,
+      );
+      return row === null ? entityLabel(entity) : (row.title ?? expenseCategoryLabel(row.category));
+    }
+    case 'expense_budgets': {
+      const row = await db.getFirstAsync<{ category: string }>(
+        'SELECT category FROM expense_budgets WHERE id = ?',
+        entityId,
+      );
+      return row === null ? entityLabel(entity) : expenseCategoryLabel(row.category);
     }
     case 'meal_details':
     case 'transport': {

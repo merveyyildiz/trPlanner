@@ -22,6 +22,8 @@ import { runInTransaction } from '@/features/data/write-queue';
 import { enqueue, parseOrThrow, ValidationError } from '@/features/trips/mutation-helpers';
 import { getTripById, getTripDayById } from '@/features/trips/trip-repository';
 import { tombstoneMealDetail } from '@/features/meals/cascade';
+import { dropQueuedExpenseWrites } from '@/features/expenses/cascade';
+import { unlinkExpensesOfTarget } from '@/features/expenses/operations';
 import { dropQueuedNoteWrites } from '@/features/notes/cascade';
 import { dropQueuedReminderWrites } from '@/features/reminders/cascade';
 import { tombstoneTransportDetail } from '@/features/transport/cascade';
@@ -347,7 +349,16 @@ export async function clearItemTime(db: SQLiteDatabase, id: string): Promise<voi
   }
 }
 
-export async function deleteItem(db: SQLiteDatabase, id: string): Promise<void> {
+/**
+ * `keepExpenses` unlinks the item's expenses first, in the same transaction, so they survive the
+ * delete (dialog choice "harcamaları koru"). Otherwise they are hidden with the item and the server
+ * cascades the delete to them.
+ */
+export async function deleteItem(
+  db: SQLiteDatabase,
+  id: string,
+  options: { keepExpenses?: boolean } = {},
+): Promise<void> {
   const now = new Date().toISOString();
   const deleted = await runInTransaction(db, async (tx) => {
     const item = await getItemById(tx, id);
@@ -358,9 +369,15 @@ export async function deleteItem(db: SQLiteDatabase, id: string): Promise<void> 
     await tombstoneTransportDetail(tx, id, now);
     await tombstoneMealDetail(tx, id, now);
     // Notes on the item are hidden by their live-parent join; only never-sent ones are dropped.
+    if (options.keepExpenses === true) {
+      await unlinkExpensesOfTarget(tx, { kind: 'item', itemId: id }, now);
+    }
     if (item.version === 0) {
       await dropQueuedNoteWrites(tx, { itemId: id }, now);
       await dropQueuedReminderWrites(tx, { itemId: id }, now);
+      if (options.keepExpenses !== true) {
+        await dropQueuedExpenseWrites(tx, { itemId: id }, now);
+      }
     }
     await softDeleteItem(tx, id, now);
     await enqueue(tx, {

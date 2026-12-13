@@ -61,6 +61,8 @@ export async function markAllSynced(db: SQLiteDatabase): Promise<void> {
     'meal_details',
     'notes',
     'reminders',
+    'expenses',
+    'expense_budgets',
   ]) {
     await db.runAsync(`UPDATE ${table} SET version = 1`);
   }

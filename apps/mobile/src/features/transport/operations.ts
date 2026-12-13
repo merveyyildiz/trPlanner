@@ -411,6 +411,10 @@ async function writeDetailChange(
 }
 
 /** Deletes the transport item; its detail is tombstoned in the same transaction (deleteItem). */
-export function deleteTransport(db: SQLiteDatabase, itemId: string): Promise<void> {
-  return deleteItem(db, itemId);
+export function deleteTransport(
+  db: SQLiteDatabase,
+  itemId: string,
+  options: { keepExpenses?: boolean } = {},
+): Promise<void> {
+  return deleteItem(db, itemId, options);
 }

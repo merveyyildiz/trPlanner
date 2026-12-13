@@ -3,6 +3,8 @@ import type { SyncChange, SyncEntity } from '@trplanner/shared';
 
 import { SYNC_COLUMNS, upsertSql, valuesOf } from '@/features/data/sql';
 import { runInTransaction } from '@/features/data/write-queue';
+import { upsertBudget, upsertExpense } from '@/features/expenses/repository';
+import { ExpenseBudgetRowSchema, ExpenseRowSchema } from '@/features/expenses/types';
 import { upsertItem } from '@/features/itinerary/repository';
 import { ItineraryItemRowSchema } from '@/features/itinerary/types';
 import { upsertMealDetail } from '@/features/meals/repository';
@@ -134,6 +136,8 @@ export async function getMaxServerSeq(db: SQLiteDatabase): Promise<number> {
        UNION ALL SELECT MAX(server_seq) FROM meal_details
        UNION ALL SELECT MAX(server_seq) FROM notes
        UNION ALL SELECT MAX(server_seq) FROM reminders
+       UNION ALL SELECT MAX(server_seq) FROM expenses
+       UNION ALL SELECT MAX(server_seq) FROM expense_budgets
      )`,
   );
   return row?.max_seq ?? 0;
@@ -208,6 +212,18 @@ export async function softDeleteTrip(db: SQLiteDatabase, id: string, now: string
     now,
     id,
   );
+  await db.runAsync(
+    'UPDATE expenses SET deleted_at = ?, updated_at = ? WHERE trip_id = ? AND deleted_at IS NULL',
+    now,
+    now,
+    id,
+  );
+  await db.runAsync(
+    'UPDATE expense_budgets SET deleted_at = ?, updated_at = ? WHERE trip_id = ? AND deleted_at IS NULL',
+    now,
+    now,
+    id,
+  );
 }
 
 export async function softDeleteDestination(
@@ -246,6 +262,8 @@ const ENTITY_TABLE: Record<SyncEntity, string> = {
   meal_details: 'meal_details',
   notes: 'notes',
   reminders: 'reminders',
+  expenses: 'expenses',
+  expense_budgets: 'expense_budgets',
 };
 
 /** Records the server's version and cursor position for a row after an accepted mutation. */
@@ -289,6 +307,10 @@ export async function upsertWireRow(
       return upsertNote(db, NoteRowSchema.parse(row));
     case 'reminders':
       return upsertReminder(db, ReminderRowSchema.parse(row));
+    case 'expenses':
+      return upsertExpense(db, ExpenseRowSchema.parse(row));
+    case 'expense_budgets':
+      return upsertBudget(db, ExpenseBudgetRowSchema.parse(row));
     default: {
       const unreachable: never = entity;
       return unreachable;

@@ -4,7 +4,7 @@ import { migrateLegacyItems } from './migrations/items-to-itinerary';
 
 // SCHEMA_V1..V4 are exported only so upgrade tests can build a legacy database.
 // Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export const SCHEMA_V1 = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -319,6 +319,50 @@ export const SCHEMA_V7 = `
   CREATE INDEX IF NOT EXISTS scheduled_notifications_reminder_id_idx ON scheduled_notifications(reminder_id);
 `;
 
+// ADR 0023. `expenses` and `expense_budgets` mirror PostgreSQL without user_id with the same CHECKs
+// so a bad write fails locally. Money is INTEGER minor units. There is deliberately NO unique index
+// on (trip_id, category, currency) for budgets: two offline devices may both create one, the device
+// picks the effective budget (smallest id) and shows the duplicate (ADR 0023, option C).
+export const SCHEMA_V8 = `
+  CREATE TABLE IF NOT EXISTS expenses (
+    id TEXT PRIMARY KEY NOT NULL,
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    item_id TEXT REFERENCES itinerary_items(id),
+    stay_id TEXT REFERENCES stays(id),
+    category TEXT NOT NULL CHECK(category IN ('accommodation', 'transport', 'food', 'activities', 'shopping', 'fees', 'other')),
+    amount_minor INTEGER NOT NULL CHECK(amount_minor > 0 AND amount_minor <= 10000000000000),
+    currency TEXT NOT NULL CHECK(currency GLOB '[A-Z][A-Z][A-Z]'),
+    spent_on TEXT,
+    title TEXT CHECK(title IS NULL OR (length(title) >= 1 AND length(title) <= 200)),
+    note TEXT CHECK(note IS NULL OR (length(note) >= 1 AND length(note) <= 2000)),
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    CHECK((item_id IS NOT NULL) + (stay_id IS NOT NULL) <= 1)
+  );
+  CREATE INDEX IF NOT EXISTS expenses_server_seq_idx ON expenses(server_seq);
+  CREATE INDEX IF NOT EXISTS expenses_trip_id_idx ON expenses(trip_id);
+  CREATE INDEX IF NOT EXISTS expenses_item_id_idx ON expenses(item_id);
+  CREATE INDEX IF NOT EXISTS expenses_stay_id_idx ON expenses(stay_id);
+
+  CREATE TABLE IF NOT EXISTS expense_budgets (
+    id TEXT PRIMARY KEY NOT NULL,
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    category TEXT NOT NULL CHECK(category IN ('accommodation', 'transport', 'food', 'activities', 'shopping', 'fees', 'other')),
+    currency TEXT NOT NULL CHECK(currency GLOB '[A-Z][A-Z][A-Z]'),
+    amount_minor INTEGER NOT NULL CHECK(amount_minor > 0 AND amount_minor <= 10000000000000),
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS expense_budgets_server_seq_idx ON expense_budgets(server_seq);
+  CREATE INDEX IF NOT EXISTS expense_budgets_trip_id_idx ON expense_budgets(trip_id);
+`;
+
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   // Connection settings must be applied outside the migration transaction.
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -363,6 +407,10 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     if (version < 7) {
       // Purely additive, like V5 and V6.
       await db.execAsync(SCHEMA_V7);
+    }
+    if (version < 8) {
+      // Purely additive: two new tables, no existing row or outbox entry is touched.
+      await db.execAsync(SCHEMA_V8);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

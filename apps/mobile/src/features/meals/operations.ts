@@ -197,6 +197,10 @@ async function writeDetailChange(
 }
 
 /** Deletes the meal item; its detail is hidden in the same transaction (deleteItem). */
-export function deleteMeal(db: SQLiteDatabase, itemId: string): Promise<void> {
-  return deleteItem(db, itemId);
+export function deleteMeal(
+  db: SQLiteDatabase,
+  itemId: string,
+  options: { keepExpenses?: boolean } = {},
+): Promise<void> {
+  return deleteItem(db, itemId, options);
 }

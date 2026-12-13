@@ -4,6 +4,8 @@ import { StayCreatePatch, StayUpdatePatch, stayCostIssue, stayDatesIssue } from 
 
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
+import { dropQueuedExpenseWrites } from '@/features/expenses/cascade';
+import { unlinkExpensesOfTarget } from '@/features/expenses/operations';
 import { dropQueuedNoteWrites } from '@/features/notes/cascade';
 import { dropQueuedReminderWrites } from '@/features/reminders/cascade';
 import {
@@ -200,7 +202,12 @@ export async function updateStay(
   }
 }
 
-export async function deleteStay(db: SQLiteDatabase, id: string): Promise<void> {
+/** `keepExpenses`: see `deleteItem` in itinerary/operations. */
+export async function deleteStay(
+  db: SQLiteDatabase,
+  id: string,
+  options: { keepExpenses?: boolean } = {},
+): Promise<void> {
   const now = new Date().toISOString();
   const deleted = await runInTransaction(db, async (tx) => {
     const stay = await getStayById(tx, id);
@@ -209,9 +216,15 @@ export async function deleteStay(db: SQLiteDatabase, id: string): Promise<void> 
     }
     // Its notes are hidden by their live-parent join and tombstoned by the server's cascade; only
     // never-sent ones are dropped here (notes/cascade.ts).
+    if (options.keepExpenses === true) {
+      await unlinkExpensesOfTarget(tx, { kind: 'stay', stayId: id }, now);
+    }
     if (stay.version === 0) {
       await dropQueuedNoteWrites(tx, { stayId: id }, now);
       await dropQueuedReminderWrites(tx, { stayId: id }, now);
+      if (options.keepExpenses !== true) {
+        await dropQueuedExpenseWrites(tx, { stayId: id }, now);
+      }
     }
     await softDeleteStay(tx, id, now);
     await enqueue(tx, {

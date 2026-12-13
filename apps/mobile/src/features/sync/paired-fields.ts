@@ -8,6 +8,11 @@ const PAIRED_FIELDS: Record<string, readonly (readonly string[])[]> = {
     ['cost_minor', 'cost_currency'],
   ],
   stays: [['cost_minor', 'cost_currency']],
+  // Money is one value; a link is one value (unlink sends both as null). Budgets have no pair.
+  expenses: [
+    ['amount_minor', 'currency'],
+    ['item_id', 'stay_id'],
+  ],
 };
 
 export function pairedFieldGroups(entity: string): readonly (readonly string[])[] {

@@ -8,6 +8,7 @@ import {
   fieldLabel,
   formatConflictValue,
   getRecordTitle,
+  parseConflictValue,
   type ConflictGroup,
 } from './conflict-labels';
 import { RECORD_RESOLUTION_KEY, type Resolution } from './conflict-resolver';
@@ -60,6 +61,13 @@ function Option({ heading, value, selected, fieldName, onPress }: OptionProps) {
   );
 }
 
+// The currency of the same record, from its paired `currency` conflict row (amount and currency
+// are contested together), so an amount can be shown with its currency.
+function textValue(value: string | null | undefined): string | null {
+  const parsed = value === undefined ? null : parseConflictValue(value);
+  return typeof parsed === 'string' ? parsed : null;
+}
+
 function FieldConflictBody({
   group,
   choices,
@@ -76,7 +84,10 @@ function FieldConflictBody({
         {group.conflicts.map((conflict) => {
           const field = conflict.field_name;
           if (field === null) return null;
-          const label = fieldLabel(field);
+          const label = fieldLabel(field, group.entity);
+          const sibling = group.conflicts.find((c) => c.field_name === 'currency');
+          const myCurrency = textValue(sibling?.my_value);
+          const theirCurrency = textValue(sibling?.their_value);
           return (
             <View
               key={conflict.id}
@@ -87,14 +98,18 @@ function FieldConflictBody({
               <Text variant="titleMedium">{label}</Text>
               <Option
                 heading="Benimki"
-                value={formatConflictValue(conflict.my_value, conflict.field_name)}
+                value={formatConflictValue(conflict.my_value, conflict.field_name, myCurrency)}
                 fieldName={label}
                 selected={choices[field] === 'mine'}
                 onPress={() => onChoose(field, 'mine')}
               />
               <Option
                 heading="Karşıdaki"
-                value={formatConflictValue(conflict.their_value, conflict.field_name)}
+                value={formatConflictValue(
+                  conflict.their_value,
+                  conflict.field_name,
+                  theirCurrency,
+                )}
                 fieldName={label}
                 selected={choices[field] === 'theirs'}
                 onPress={() => onChoose(field, 'theirs')}
