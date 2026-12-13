@@ -79,7 +79,8 @@ explicitly (UI can default it from the destination the user assigns to that day)
 Kind-specific detail lives in 1:1 tables keyed by `item_id`:
 
 - **meal_details:** `meal_type` (`breakfast` \| `brunch` \| `lunch` \| `dinner` \| `coffee` \| `snack` \| `drinks`),
-  `reservation_local` + `reservation_tz`, `reservation_ref`, `party_size`, `website`.
+  `party_size` (1-30), `website`. Reservation time, cost, booking ref and location stay on the item
+  (ADR 0018); `id` = the item id.
 - **transport:** see below (the item is the timeline row, `transport` holds the leg).
 - **stay_event:** `stay_id`, `event` (`check_in` \| `check_out`).
 
@@ -118,7 +119,9 @@ day in between shows the stay as context ("Staying at …") derived, not stored.
 
 ### Note
 
-`target_type`, `target_id`, `trip_id`, `body` (plain text/markdown-lite), `pinned`. One target per note.
+`trip_id` (always), `day_id` / `item_id` / `stay_id` (at most one; none = trip-level note), `body`
+(plain text, 1-10000 chars; links and phones detected in-house, ADR 0017), `pinned`. A transport note
+is an `item_id` note. Item/stay delete tombstones its notes; removing a day moves its notes to the trip.
 
 ### Reminder
 

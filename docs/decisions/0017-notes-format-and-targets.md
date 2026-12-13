@@ -101,3 +101,14 @@ level is added in Phase 6.
   `parents: readonly string[]` registry change, which Phase 7 now implements first).
 - Delete flows for items and stays gain a notes cascade on device and server.
 - `travel-domain` skill updated (note targets, plain text).
+
+## Amendment — 2026-12-13 (user decision, Phase 7b review)
+
+Part 3, "A note create that targets a tombstoned item/stay is stored already tombstoned", is
+replaced: such a note is **re-targeted to the trip and stored live** (`item_id`/`stay_id` = NULL),
+the same rule as for a removed day. Reason (reviewer finding SF-2): when a user picks "restore with
+my edits" for a note whose item or stay was deleted on another device, and the device has not yet
+pulled that delete, the restored copy still names the deleted parent; under the old rule the server
+stored it as a tombstone and the text the user chose to keep was silently lost (AGENTS rule 3).
+The device also re-targets such a copy itself when it already knows the parent is gone. Cascades on
+delete are unchanged: deleting an item, stay or trip still tombstones the notes that existed then.
