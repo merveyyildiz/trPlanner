@@ -18,7 +18,8 @@ export const syncRoutes: FastifyPluginAsync = async (app) => {
       preHandler: requireAuth,
       schema: { body: SyncPushRequest, response: { 200: SyncPushResponse } },
     },
-    async (request) => service.processPush(currentUserId(request), request.body.mutations),
+    async (request) =>
+      service.processPush(currentUserId(request), request.body.mutations, request.log),
   );
 
   typed.get(

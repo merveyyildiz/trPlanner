@@ -6,12 +6,17 @@ import {
 } from '@trplanner/shared';
 import { getDb } from '../../db/client.js';
 import type { Db } from '../../db/types.js';
-import { applyMutation, listChangesSince } from './apply.js';
+import { applyMutation, listChangesSince, type SyncLogger } from './apply.js';
 import * as repo from './repository.js';
 
 // One transaction per mutation: a bad mutation cannot block the rest of the batch, and anything
 // already committed is replay-safe through processed_mutations if the response is lost.
-async function processOne(db: Db, userId: string, mutation: Mutation): Promise<MutationResult> {
+async function processOne(
+  db: Db,
+  userId: string,
+  mutation: Mutation,
+  log: SyncLogger,
+): Promise<MutationResult> {
   await repo.ensureSyncState(db, userId);
   // Lock first so two concurrent pushes of the same mutation serialise and the second one
   // sees the stored result instead of applying twice.
@@ -28,6 +33,7 @@ async function processOne(db: Db, userId: string, mutation: Mutation): Promise<M
   const result = await applyMutation(
     { db, userId, allocateSeq: () => repo.nextServerSeq(db, userId) },
     mutation,
+    log,
   );
 
   await repo.insertProcessedMutation(db, userId, {
@@ -43,12 +49,13 @@ async function processOne(db: Db, userId: string, mutation: Mutation): Promise<M
 export async function processPush(
   userId: string,
   mutations: readonly Mutation[],
+  log: SyncLogger,
 ): Promise<SyncPushResponse> {
   const db = getDb();
   const results: MutationResult[] = [];
   // Sequential on purpose: later mutations may depend on earlier ones (parent before child).
   for (const mutation of mutations) {
-    results.push(await db.transaction((tx) => processOne(tx, userId, mutation)));
+    results.push(await db.transaction((tx) => processOne(tx, userId, mutation, log)));
   }
   return { results };
 }

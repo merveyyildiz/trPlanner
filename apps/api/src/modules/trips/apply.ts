@@ -11,6 +11,7 @@ import type { DestinationRow, TripDayRow, TripRow } from '../../db/schema.js';
 import { moveItemsToIdeas, tombstoneItemsOfTrip } from '../itinerary/apply.js';
 import { tombstoneMealDetailsOfTrip } from '../meals/apply.js';
 import { moveNotesOfDayToTrip, tombstoneNotesOfTrip } from '../notes/apply.js';
+import { tombstoneBudgetsOfTrip, tombstoneExpensesOfTrip } from '../expenses/apply.js';
 import { tombstoneRemindersOfTrip } from '../reminders/apply.js';
 import { tombstoneStaysOfTrip } from '../stays/apply.js';
 import { tombstoneTransportOfTrip } from '../transport/apply.js';
@@ -171,6 +172,8 @@ const tripSpec: EntitySpec<TripRow, TripCreatePatch, TripUpdatePatch> = {
     await tombstoneMealDetailsOfTrip(ctx, current.id, deletedAt);
     await tombstoneNotesOfTrip(ctx, current.id, deletedAt);
     await tombstoneRemindersOfTrip(ctx, current.id, deletedAt);
+    await tombstoneExpensesOfTrip(ctx, current.id, deletedAt);
+    await tombstoneBudgetsOfTrip(ctx, current.id, deletedAt);
     for (const day of await repo.findDaysByTrip(ctx.db, ctx.userId, current.id)) {
       await repo.updateDay(
         ctx.db,

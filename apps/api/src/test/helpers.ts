@@ -5,6 +5,8 @@ import type { buildApp } from '../app.js';
 import { getDb } from '../db/client.js';
 import {
   destinations,
+  expenseBudgets,
+  expenses,
   itineraryItems,
   mealDetails,
   notes,
@@ -33,11 +35,13 @@ export async function assertConnectedToTestDb(): Promise<void> {
   assertTestDatabaseName(name);
 }
 
-// Children before parents: reminders/notes/meal_details/transport/itinerary_items/stays/trip_days/destinations reference their parents with no ON DELETE CASCADE.
+// Children before parents: expenses/expense_budgets/reminders/notes/meal_details/transport/itinerary_items/stays/trip_days/destinations reference their parents with no ON DELETE CASCADE.
 export async function cleanDb(): Promise<void> {
   const db = getDb();
   await assertConnectedToTestDb();
   await db.delete(processedMutations);
+  await db.delete(expenses);
+  await db.delete(expenseBudgets);
   await db.delete(reminders);
   await db.delete(notes);
   await db.delete(mealDetails);
@@ -230,5 +234,31 @@ export function createReminder(
     entity: 'reminders',
     entityId,
     patch: { trip_id: tripId, anchor: 'start', offset_minutes: 180, ...patch },
+  });
+}
+
+// An expense; defaults to a 12.50 EUR food spend. Pass item_id or stay_id (not both) to link it.
+export function createExpense(
+  tripId: string,
+  entityId = uuidv7(),
+  patch: Record<string, unknown> = {},
+): Mutation {
+  return makeMutation({
+    entity: 'expenses',
+    entityId,
+    patch: { trip_id: tripId, category: 'food', amount_minor: 1250, currency: 'EUR', ...patch },
+  });
+}
+
+// A category budget; the same (trip, category, currency) may be created twice on purpose.
+export function createExpenseBudget(
+  tripId: string,
+  entityId = uuidv7(),
+  patch: Record<string, unknown> = {},
+): Mutation {
+  return makeMutation({
+    entity: 'expense_budgets',
+    entityId,
+    patch: { trip_id: tripId, category: 'food', currency: 'EUR', amount_minor: 30000, ...patch },
   });
 }

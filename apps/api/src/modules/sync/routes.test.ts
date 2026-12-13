@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../app.js';
 import { getDb } from '../../db/client.js';
@@ -529,6 +529,41 @@ describe('POST /v1/sync/push', () => {
         makeMutation({ entityId: uuidv7(), op: 'update', patch: { name: 'x' }, baseVersion: 1 }),
       );
       expect(other).toEqual(unknown);
+    });
+  });
+
+  describe('database CHECK violation (savepoint per mutation)', () => {
+    // A CHECK that Zod does not mirror must reject one mutation, not 500 the whole batch.
+    beforeAll(async () => {
+      await getDb().execute(
+        sql`ALTER TABLE trips ADD CONSTRAINT trips_test_only_check CHECK (name <> 'violates-check')`,
+      );
+    });
+
+    afterAll(async () => {
+      await getDb().execute(sql`ALTER TABLE trips DROP CONSTRAINT IF EXISTS trips_test_only_check`);
+    });
+
+    it('rejects only the violating mutation, replays identically and leaves no seq gap', async () => {
+      const [a, bad, c] = [uuidv7(), uuidv7(), uuidv7()];
+      const mutations = [createTrip(a), createTrip(bad, { name: 'violates-check' }), createTrip(c)];
+
+      const res = await push(app, alice.token, mutations);
+      expect(res.statusCode).toBe(200);
+      const results = res.json().results as Record<string, unknown>[];
+      expect(results[0]).toEqual({ status: 'applied', version: 1, serverSeq: 1 });
+      expect(results[1]).toMatchObject({ status: 'rejected', code: 'SYNC_MUTATION_INVALID' });
+      expect(results[1]?.message).toBe('violates a data rule');
+      expect(results[2]).toEqual({ status: 'applied', version: 1, serverSeq: 2 });
+
+      const stored = await getDb().select({ id: trips.id }).from(trips);
+      expect(stored.map((row) => row.id).sort()).toEqual([a, c].sort());
+      expect(await lastSeq(alice.userId)).toBe(2);
+
+      const replay = await push(app, alice.token, mutations);
+      expect(replay.statusCode).toBe(200);
+      expect(replay.json().results).toEqual(results);
+      expect(await lastSeq(alice.userId)).toBe(2);
     });
   });
 

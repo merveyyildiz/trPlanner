@@ -284,6 +284,8 @@ describe('sync registry', () => {
       'meal_details',
       'notes',
       'reminders',
+      'expenses',
+      'expense_budgets',
     ]);
     SYNC_ENTITIES_PUSH_ORDER.forEach((name, at) => {
       for (const parent of SYNC_ENTITY_REGISTRY[name].parents) {

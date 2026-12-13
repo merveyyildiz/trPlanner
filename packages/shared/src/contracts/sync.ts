@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  ExpenseBudgetCreatePatch,
+  ExpenseBudgetUpdatePatch,
+  ExpenseCreatePatch,
+  ExpenseUpdatePatch,
+} from './expenses.js';
 import { ItineraryItemCreatePatch, ItineraryItemUpdatePatch } from './itinerary-items.js';
 import { MealDetailsCreatePatch, MealDetailsUpdatePatch } from './meals.js';
 import { NoteCreatePatch, NoteUpdatePatch } from './notes.js';
@@ -99,6 +105,21 @@ export const SYNC_ENTITY_REGISTRY = {
     createSchema: ReminderCreatePatch,
     updateSchema: ReminderUpdatePatch,
   },
+  // Optional link to one item or stay (ADR 0023); every referenced row must exist first.
+  expenses: {
+    entity: 'expenses',
+    tableName: 'expenses',
+    parents: ['trips', 'itinerary_items', 'stays'],
+    createSchema: ExpenseCreatePatch,
+    updateSchema: ExpenseUpdatePatch,
+  },
+  expense_budgets: {
+    entity: 'expense_budgets',
+    tableName: 'expense_budgets',
+    parents: ['trips'],
+    createSchema: ExpenseBudgetCreatePatch,
+    updateSchema: ExpenseBudgetUpdatePatch,
+  },
 } as const satisfies Record<string, SyncEntityMeta>;
 
 export type SyncEntity = keyof typeof SYNC_ENTITY_REGISTRY;
@@ -113,7 +134,7 @@ export function getSyncEntityMeta(entity: SyncEntity): SyncEntityMeta {
 
 /**
  * Entities ordered so every parent precedes its children: trips, destinations, stays, trip_days,
- * itinerary_items, transport, meal_details, notes, reminders (depth-first over `parents`, in registry key order).
+ * itinerary_items, transport, meal_details, notes, reminders, expenses, expense_budgets (depth-first over `parents`, in registry key order).
  */
 export const SYNC_ENTITIES_PUSH_ORDER: readonly SyncEntity[] = (() => {
   const ordered: SyncEntity[] = [];

@@ -50,6 +50,13 @@
       "when": 1797173532153,
       "tag": "0006_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797191537684,
+      "tag": "0007_expenses",
+      "breakpoints": true
     }
   ]
 }

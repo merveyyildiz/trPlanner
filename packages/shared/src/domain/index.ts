@@ -5,14 +5,19 @@ export {
   effectiveEnd,
   findGaps,
   findOverlaps,
-  fromMinorUnits,
-  currencyFractionDigits,
   isOutOfOrder,
   moveItemTimes,
   placementKeyForTimed,
   startMs,
-  toMinorUnits,
 } from './itinerary.js';
+export {
+  currencyFractionDigits,
+  fromMinorUnits,
+  parseMoneyInput,
+  sumMinor,
+  toMinorUnits,
+} from './money.js';
+export type { MoneyParseResult } from './money.js';
 export type { Gap, ItemTimes, MoveTarget, MovedTimes, TimelineItem } from './itinerary.js';
 export {
   arrivalRowFor,

@@ -533,6 +533,97 @@ export const reminders = pgTable(
   ],
 );
 
+// ADR 0023. An actual spend in integer minor units + currency, optionally linked to ONE item or
+// stay. Soft deletes do not cascade through FKs, so the services tombstone expenses explicitly.
+export const expenses = pgTable(
+  'expenses',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id),
+    itemId: uuid('item_id').references(() => itineraryItems.id),
+    stayId: uuid('stay_id').references(() => stays.id),
+    category: text('category').notNull(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    spentOn: date('spent_on', { mode: 'string' }),
+    title: text('title'),
+    note: text('note'),
+    version: integer('version').notNull().default(1),
+    serverSeq: bigint('server_seq', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('expenses_user_id_idx').on(t.userId),
+    index('expenses_trip_id_idx').on(t.tripId),
+    index('expenses_item_id_idx').on(t.itemId),
+    index('expenses_stay_id_idx').on(t.stayId),
+    index('expenses_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('expenses_trip_id_live_idx')
+      .on(t.tripId)
+      .where(sql`${t.deletedAt} IS NULL`),
+    check(
+      'expenses_category_check',
+      sql`${t.category} IN ('accommodation', 'transport', 'food', 'activities', 'shopping', 'fees', 'other')`,
+    ),
+    check(
+      'expenses_amount_check',
+      sql`${t.amountMinor} > 0 AND ${t.amountMinor} <= 10000000000000`,
+    ),
+    check('expenses_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check('expenses_single_link_check', sql`num_nonnulls(${t.itemId}, ${t.stayId}) <= 1`),
+    check('expenses_title_length_check', sql`char_length(${t.title}) BETWEEN 1 AND 200`),
+    check('expenses_note_length_check', sql`char_length(${t.note}) BETWEEN 1 AND 2000`),
+  ],
+);
+
+// ADR 0023. One budget per (trip, category, currency) by convention only: no UNIQUE, because two
+// offline devices may each create the same budget and the server must not reject valid input. The
+// device shows both and picks the smallest id as effective.
+export const expenseBudgets = pgTable(
+  'expense_budgets',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id),
+    category: text('category').notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    amountMinor: bigint('amount_minor', { mode: 'number' }).notNull(),
+    version: integer('version').notNull().default(1),
+    serverSeq: bigint('server_seq', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('expense_budgets_user_id_idx').on(t.userId),
+    index('expense_budgets_trip_id_idx').on(t.tripId),
+    index('expense_budgets_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('expense_budgets_trip_id_live_idx')
+      .on(t.tripId)
+      .where(sql`${t.deletedAt} IS NULL`),
+    check(
+      'expense_budgets_category_check',
+      sql`${t.category} IN ('accommodation', 'transport', 'food', 'activities', 'shopping', 'fees', 'other')`,
+    ),
+    check('expense_budgets_currency_check', sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      'expense_budgets_amount_check',
+      sql`${t.amountMinor} > 0 AND ${t.amountMinor} <= 10000000000000`,
+    ),
+  ],
+);
+
 // Idempotency ledger for POST /v1/sync/push: replaying a mutation_id returns the stored result.
 export const processedMutations = pgTable(
   'processed_mutations',
@@ -568,6 +659,8 @@ export type StayRow = typeof stays.$inferSelect;
 export type MealDetailsRow = typeof mealDetails.$inferSelect;
 export type NoteRow = typeof notes.$inferSelect;
 export type ReminderRow = typeof reminders.$inferSelect;
+export type ExpenseRow = typeof expenses.$inferSelect;
+export type ExpenseBudgetRow = typeof expenseBudgets.$inferSelect;
 export type ProcessedMutationRow = typeof processedMutations.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type PasswordResetRow = typeof passwordResets.$inferSelect;

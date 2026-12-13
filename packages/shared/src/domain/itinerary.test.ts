@@ -506,10 +506,11 @@ describe('money minor units', () => {
     expect(toMinorUnits('1.234', 'KWD')).toBe(1234);
   });
 
-  it('rounds half up beyond the currency digits', () => {
-    expect(toMinorUnits('1.005', 'USD')).toBe(101);
-    expect(toMinorUnits('1.004', 'USD')).toBe(100);
-    expect(toMinorUnits('99.5', 'JPY')).toBe(100);
+  it('rounds half up only for the number overload; typed text never rounds (Phase 9a)', () => {
+    expect(toMinorUnits(1.004, 'USD')).toBe(100);
+    expect(toMinorUnits(99.5, 'JPY')).toBe(100);
+    expect(toMinorUnits('1.0049', 'USD')).toBeNull();
+    expect(toMinorUnits('99.5', 'JPY')).toBeNull();
   });
 
   it('rejects negatives, garbage and unsafe magnitudes', () => {

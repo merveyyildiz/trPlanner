@@ -1,5 +1,6 @@
 export * from './auth.js';
 export * from './errors.js';
+export * from './expenses.js';
 export * from './itinerary-items.js';
 export * from './meals.js';
 export * from './notes.js';
