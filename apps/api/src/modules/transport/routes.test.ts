@@ -540,7 +540,9 @@ describe('transport and stays in pull', () => {
     ]);
     const seqs = changes.map((c: { serverSeq: number }) => c.serverSeq);
     expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
-    expect(SYNC_ENTITIES_PUSH_ORDER.at(-1)).toBe('transport');
+    expect(SYNC_ENTITIES_PUSH_ORDER.indexOf('transport')).toBeGreaterThan(
+      SYNC_ENTITIES_PUSH_ORDER.indexOf('itinerary_items'),
+    );
   });
 
   it('delivers a child on a later page than its parent item', async () => {

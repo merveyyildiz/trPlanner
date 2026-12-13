@@ -6,6 +6,8 @@ import { getDb } from '../db/client.js';
 import {
   destinations,
   itineraryItems,
+  mealDetails,
+  notes,
   passwordResets,
   processedMutations,
   refreshTokens,
@@ -30,11 +32,13 @@ export async function assertConnectedToTestDb(): Promise<void> {
   assertTestDatabaseName(name);
 }
 
-// Children before parents: transport/itinerary_items/stays/trip_days/destinations reference their parents with no ON DELETE CASCADE.
+// Children before parents: notes/meal_details/transport/itinerary_items/stays/trip_days/destinations reference their parents with no ON DELETE CASCADE.
 export async function cleanDb(): Promise<void> {
   const db = getDb();
   await assertConnectedToTestDb();
   await db.delete(processedMutations);
+  await db.delete(notes);
+  await db.delete(mealDetails);
   await db.delete(transport);
   await db.delete(stays);
   await db.delete(itineraryItems);
@@ -185,5 +189,31 @@ export function createStay(
       check_out_date: '2026-05-16',
       ...patch,
     },
+  });
+}
+
+// A meal detail row: its id (entityId) is the id of the meal item it belongs to.
+export function createMealDetails(
+  tripId: string,
+  itemId: string,
+  patch: Record<string, unknown> = {},
+): Mutation {
+  return makeMutation({
+    entity: 'meal_details',
+    entityId: itemId,
+    patch: { trip_id: tripId, ...patch },
+  });
+}
+
+// A note; pass at most one of day_id / item_id / stay_id in the patch (none = trip-level note).
+export function createNote(
+  tripId: string,
+  entityId = uuidv7(),
+  patch: Record<string, unknown> = {},
+): Mutation {
+  return makeMutation({
+    entity: 'notes',
+    entityId,
+    patch: { trip_id: tripId, body: 'Bring the printed voucher', ...patch },
   });
 }

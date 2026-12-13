@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { IanaZone, LocalDateTime } from '../branded-types.js';
 import { isLocalDateTime } from '../branded-types.js';
 import { toInstant } from '../time/conversions.js';
+import { HttpUrlField } from './http-url.js';
 import { IanaZoneField } from './trips.js';
 
 // ADR 0012. Wire format is snake_case = column names, mirrored in the device SQLite schema.
@@ -32,7 +33,7 @@ const LocationTextField = z.string().max(500);
 const CostMinorField = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const CostCurrencyField = z.string().regex(/^[A-Z]{3}$/, 'must be an ISO 4217 code');
 const BookingRefField = z.string().max(100);
-const BookingUrlField = z.url({ protocol: /^https?$/ }).max(2000);
+const BookingUrlField = HttpUrlField;
 const SortKeyField = z
   .string()
   .min(1)

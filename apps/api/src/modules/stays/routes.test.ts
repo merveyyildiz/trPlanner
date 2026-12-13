@@ -117,6 +117,13 @@ describe('stays push: create', () => {
     });
   });
 
+  it('stores an uppercase-scheme booking url with a lowercase scheme', async () => {
+    const tripId = await newTrip(alice);
+    const mutation = createStay(tripId, uuidv7(), { booking_url: 'Https://Example.com/Booking' });
+    expect(await pushOne(alice, mutation)).toMatchObject({ status: 'applied' });
+    expect((await getStay(mutation.entityId))?.bookingUrl).toBe('https://Example.com/Booking');
+  });
+
   it('accepts a stay created in the same batch as its trip', async () => {
     const tripId = uuidv7();
     const res = await push(app, alice.token, [createTrip(tripId), createStay(tripId)]);

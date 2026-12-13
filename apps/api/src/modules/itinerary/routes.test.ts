@@ -130,6 +130,13 @@ describe('itinerary_items push: create', () => {
     });
   });
 
+  it('stores an uppercase-scheme booking url with a lowercase scheme', async () => {
+    const { tripId, dayId } = await setupTrip(alice);
+    const mutation = createItem(tripId, dayId, uuidv7(), { booking_url: 'HTTP://Example.com/T' });
+    expect(await pushOne(alice, mutation)).toMatchObject({ status: 'applied' });
+    expect((await getItem(mutation.entityId))?.bookingUrl).toBe('http://Example.com/T');
+  });
+
   it('creates an idea (no day) and keeps its times', async () => {
     const { tripId } = await setupTrip(alice);
     const mutation = createItem(tripId, null, uuidv7(), {

@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   char,
   check,
   date,
@@ -400,6 +401,92 @@ export const stays = pgTable(
   ],
 );
 
+// ADR 0018. 1:1 detail of an itinerary item of kind `meal`: the PK is the item's id. Reservation
+// time, cost, booking ref and location stay on the item.
+export const mealDetails = pgTable(
+  'meal_details',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .references(() => itineraryItems.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id),
+    mealType: text('meal_type'),
+    partySize: integer('party_size'),
+    website: text('website'),
+    version: integer('version').notNull().default(1),
+    serverSeq: bigint('server_seq', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('meal_details_user_id_idx').on(t.userId),
+    index('meal_details_trip_id_idx').on(t.tripId),
+    index('meal_details_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('meal_details_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
+    check(
+      'meal_details_meal_type_check',
+      sql`${t.mealType} IN ('breakfast', 'brunch', 'lunch', 'dinner', 'coffee', 'snack', 'drinks')`,
+    ),
+    check('meal_details_party_size_check', sql`${t.partySize} BETWEEN 1 AND 30`),
+    check(
+      'meal_details_website_check',
+      sql`char_length(${t.website}) <= 2000 AND ${t.website} ~ '^https?://'`,
+    ),
+  ],
+);
+
+// ADR 0017. Plain-text notes; exclusive arc of target FKs (at most one of day/item/stay, none =
+// trip-level). Soft deletes do not cascade through FKs, so the services tombstone notes explicitly.
+export const notes = pgTable(
+  'notes',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id),
+    dayId: uuid('day_id').references(() => tripDays.id),
+    itemId: uuid('item_id').references(() => itineraryItems.id),
+    stayId: uuid('stay_id').references(() => stays.id),
+    body: text('body').notNull(),
+    pinned: boolean('pinned').notNull().default(false),
+    version: integer('version').notNull().default(1),
+    serverSeq: bigint('server_seq', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('notes_user_id_idx').on(t.userId),
+    index('notes_trip_id_idx').on(t.tripId),
+    index('notes_day_id_idx').on(t.dayId),
+    index('notes_item_id_idx').on(t.itemId),
+    index('notes_stay_id_idx').on(t.stayId),
+    index('notes_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('notes_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
+    index('notes_trip_id_live_idx')
+      .on(t.tripId)
+      .where(sql`${t.deletedAt} IS NULL`),
+    check('notes_body_length_check', sql`char_length(${t.body}) BETWEEN 1 AND 10000`),
+    check(
+      'notes_single_target_check',
+      sql`num_nonnulls(${t.dayId}, ${t.itemId}, ${t.stayId}) <= 1`,
+    ),
+  ],
+);
+
 // Idempotency ledger for POST /v1/sync/push: replaying a mutation_id returns the stored result.
 export const processedMutations = pgTable(
   'processed_mutations',
@@ -432,6 +519,8 @@ export type TripDayRow = typeof tripDays.$inferSelect;
 export type ItineraryItemRow = typeof itineraryItems.$inferSelect;
 export type TransportRow = typeof transport.$inferSelect;
 export type StayRow = typeof stays.$inferSelect;
+export type MealDetailsRow = typeof mealDetails.$inferSelect;
+export type NoteRow = typeof notes.$inferSelect;
 export type ProcessedMutationRow = typeof processedMutations.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type PasswordResetRow = typeof passwordResets.$inferSelect;

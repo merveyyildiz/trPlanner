@@ -37,3 +37,15 @@ export { CITIES, findCityById, foldSearchText, searchCities } from './cities.js'
 export type { City } from './cities.js';
 export { tripStatus, todayIn } from './trip-status.js';
 export type { TripStatus } from './trip-status.js';
+export { linkify, phoneToTel } from './linkify.js';
+export type { LinkSegment } from './linkify.js';
+export { nextUpcoming, relativeDay } from './next-upcoming.js';
+export type {
+  InProgressTransport,
+  NextUpcoming,
+  RelativeDay,
+  UpcomingEvent,
+  UpcomingItem,
+  UpcomingSource,
+  UpcomingStay,
+} from './next-upcoming.js';

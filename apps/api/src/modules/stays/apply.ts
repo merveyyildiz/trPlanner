@@ -1,5 +1,6 @@
 import { StayCreatePatch, StayUpdatePatch, stayCostIssue, stayDatesIssue } from '@trplanner/shared';
 import type { StayRow } from '../../db/schema.js';
+import { tombstoneNotesOfStay } from '../notes/apply.js';
 import { findTrip } from '../trips/lookup.js';
 import {
   baseWire,
@@ -106,16 +107,20 @@ const staySpec: EntitySpec<StayRow, StayCreatePatch, StayUpdatePatch> = {
     );
   },
 
+  // The stay's notes are tombstoned in the same transaction so their deletes sync too.
   async remove(ctx, current) {
+    const deletedAt = new Date();
     const serverSeq = await ctx.allocateSeq();
-    return repo.updateStay(
+    const row = await repo.updateStay(
       ctx.db,
       ctx.userId,
       current.id,
       current.version,
-      { deletedAt: new Date() },
+      { deletedAt },
       serverSeq,
     );
+    if (row) await tombstoneNotesOfStay(ctx, current.id, deletedAt);
+    return row;
   },
 };
 

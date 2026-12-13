@@ -9,6 +9,8 @@ import {
 } from '@trplanner/shared';
 import type { DestinationRow, TripDayRow, TripRow } from '../../db/schema.js';
 import { moveItemsToIdeas, tombstoneItemsOfTrip } from '../itinerary/apply.js';
+import { tombstoneMealDetailsOfTrip } from '../meals/apply.js';
+import { moveNotesOfDayToTrip, tombstoneNotesOfTrip } from '../notes/apply.js';
 import { tombstoneStaysOfTrip } from '../stays/apply.js';
 import { tombstoneTransportOfTrip } from '../transport/apply.js';
 import {
@@ -165,6 +167,8 @@ const tripSpec: EntitySpec<TripRow, TripCreatePatch, TripUpdatePatch> = {
     // details follow their items.
     await tombstoneItemsOfTrip(ctx, current.id, deletedAt);
     await tombstoneTransportOfTrip(ctx, current.id, deletedAt);
+    await tombstoneMealDetailsOfTrip(ctx, current.id, deletedAt);
+    await tombstoneNotesOfTrip(ctx, current.id, deletedAt);
     for (const day of await repo.findDaysByTrip(ctx.db, ctx.userId, current.id)) {
       await repo.updateDay(
         ctx.db,
@@ -288,9 +292,11 @@ const tripDaySpec: EntitySpec<TripDayRow, TripDayCreatePatch, TripDayUpdatePatch
     );
   },
 
-  // ADR 0012 rule 3d: items on a removed day are kept as ideas, not deleted.
+  // ADR 0012 rule 3d: items on a removed day are kept as ideas, not deleted; ADR 0017: its notes
+  // move to the trip.
   async remove(ctx, current) {
     await moveItemsToIdeas(ctx, current.id);
+    await moveNotesOfDayToTrip(ctx, current.id);
     const serverSeq = await ctx.allocateSeq();
     return repo.updateDay(
       ctx.db,

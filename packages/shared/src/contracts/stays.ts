@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HttpUrlField } from './http-url.js';
 import { IanaZoneField, IsoDateField } from './trips.js';
 
 // ADR 0018 part 3. Only the stay is stored; check-in, check-out and the "staying at" band are
@@ -12,7 +13,7 @@ const ClockTimeField = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'must
 const CostMinorField = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const CostCurrencyField = z.string().regex(/^[A-Z]{3}$/, 'must be an ISO 4217 code');
 const BookingRefField = z.string().max(100);
-const BookingUrlField = z.url({ protocol: /^https?$/ }).max(2000);
+const BookingUrlField = HttpUrlField;
 
 export interface StayDates {
   check_in_date: string;
