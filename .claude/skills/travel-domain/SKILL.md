@@ -21,7 +21,7 @@ description: trPlanner's travel domain model — trips, trip days, destinations,
 | **Transport**      | Flight / train / bus / ferry / car / other leg with departure and arrival endpoints, each with its own timezone.                                                         |
 | **Stay**           | Accommodation spanning check-in → check-out.                                                                                                                             |
 | **Note**           | Free text attached to a trip, day, item, place, transport or stay.                                                                                                       |
-| **Reminder**       | A request to be notified relative to (or at) an event time.                                                                                                              |
+| **Reminder**       | A request to be notified a fixed offset before an event time.                                                                                                              |
 
 ## Entities and relationships
 
@@ -32,7 +32,7 @@ User 1─* Trip 1─* Destination
           │ 1─* Transport ─1 ItineraryItem (type=transport, the timeline row)
           │ 1─* Stay      ─* ItineraryItem (check-in / check-out rows, kind=stay_event)
           │ 1─* Note      → target: trip | day | item | place | transport | stay
-          │ 1─* Reminder  → target: item | transport | stay
+          │ 1─* Reminder  → target: item (incl. transport) | stay (check-in / check-out)
           └ (future) 1─* Expense, 1─* Document
 ```
 
@@ -125,9 +125,11 @@ is an `item_id` note. Item/stay delete tombstones its notes; removing a day move
 
 ### Reminder
 
-`target_type` (`item` \| `transport` \| `stay_check_in` \| `stay_check_out`), `target_id`,
-`offset_minutes` (e.g. 1440, 180, 30) **or** `absolute_local` + `absolute_tz` (custom), `enabled`.
-Fire instant is computed on device; see `notifications-reminders`.
+ADR 0021: `trip_id`, exactly one of `item_id` / `stay_id` (transport is an item), `anchor`
+(`start` for items; `check_in` \| `check_out` for stays), `offset_minutes` 0..10080 (offset only,
+no absolute time), `enabled`. Max 5 live reminders per target (device rule only). Item/stay/trip
+delete tombstones its reminders; removing a day does not. Fire instant is computed on device; see
+`notifications-reminders`.
 
 ### Future (not MVP) — keep the model open for
 

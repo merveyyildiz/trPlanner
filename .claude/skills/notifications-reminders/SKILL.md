@@ -5,71 +5,83 @@ description: Local notifications and reminders in trPlanner — reminder records
 
 # Notifications & reminders
 
+Binding decisions: ADR 0020 (platform, reconcile, Android, web, device testing), ADR 0021 (schema,
+sync, fire time, keys, per-target limit), ADR 0022 (suggested defaults, lock-screen content). If
+this file and an ADR disagree, the ADR wins.
+
 ## Principles
 
-- Reminders are **data** (synced `reminders` table, see `travel-domain`). Scheduled OS
-  notifications are a **device-local projection** of that data. They are rebuilt, never edited
-  in place.
-- **Local notifications only** (`expo-notifications` scheduling). They fire offline. No server push
-  in v1.
-- One function decides what should be scheduled; one function makes the OS match it.
+- Reminders are **data** (synced `reminders` table). Scheduled OS notifications are a
+  **device-local projection**: rebuilt, never edited in place.
+- **Local notifications only** (`expo-notifications`). They fire offline. No server push in v1.
+- One pure function decides what should be scheduled; one reconcile makes the OS match it.
 
-## Computing fire times (pure, in `packages/shared/src/reminders/`)
+## Record shape (ADR 0021)
+
+- Target = exclusive arc: exactly one of `item_id` / `stay_id`, plus `anchor`
+  (`start` for items incl. transport departure; `check_in` | `check_out` for stays).
+  No `target_type` / `target_id`.
+- **Offset only:** `offset_minutes` 0..10080 before the event instant. No absolute date/time mode.
+- Max **5 live reminders per target**, enforced in the device editor and `createReminder` only. The
+  server accepts more (two offline devices may both add); never add a server CHECK/count for it.
+- Inactive (no notification, still listed): target untimed, item unscheduled (idea), disabled.
+
+## Fire times (pure, `packages/shared/src/reminders/`)
 
 ```
-desired = reminders(enabled, not deleted)
-  → resolve target event's local time + tz (item start, transport depart, stay check-in/out)
-  → eventInstant = toInstant(local, tz)            // via shared time module
-  → fireAt = eventInstant − offset  (or toInstant(absolute_local, absolute_tz))
-  → drop if fireAt <= now                            // past events never fire
-  → sort by fireAt, take the first N (N = 50, leaving headroom under iOS's 64 pending limit)
+fireAt  = toInstant(event.local, event.tz).instant − offset_minutes   (ADR 0004 gap/overlap)
+desired = visible, enabled, resolvable reminders
+        → collapse duplicates (target, anchor, offset)
+        → drop fireAt <= now          (now is a parameter; never read the device zone)
+        → sort (fireAt, key) → first N = 50 (headroom under iOS's 64)
+key     = "rem:" + reminderId + ":" + fireAtEpochMinutes + ":" + fnv1a32(title + body)
 ```
 
-- Each desired notification has a deterministic key:
-  `hash(reminder_id, target version-relevant fields, fireAt)`.
-- Untimed items cannot have offset reminders (UI prevents it; computation skips them defensively).
+Offsets are real durations: "1 day before" across a DST night is 24 real hours.
 
-## Reconciliation (in `apps/mobile/src/notifications/reconcile.ts`)
+## Reconcile (mobile, `features/reminders/`)
 
-- Local table `scheduled_notifications (key, os_identifier, reminder_id, fire_at)`.
-- `reconcile()`: compute desired set → cancel OS notifications whose key is not desired → schedule
-  desired keys not yet scheduled → update the table. Idempotent: running it twice changes nothing.
-  This is what prevents duplicates.
-- Run `reconcile()` (debounced, serialized) after: any local change to reminders or their target
-  events, sync pull applied, app start/foreground, timezone change (listen for device TZ change on
-  foreground by comparing `Intl.DateTimeFormat().resolvedOptions().timeZone`), login/logout
-  (logout → cancel all).
-- Use `SchedulableTriggerInputTypes.DATE` triggers with the **absolute instant** — the OS then fires
-  at the right moment regardless of the device's zone changes in between.
+- **The OS pending list is authoritative.** Schedule with `identifier = key`.
+  `actual = adapter.listScheduled()` filtered to prefix `rem:`; cancel `actual − desired`;
+  schedule `desired − actual`; then rewrite `scheduled_notifications` (projection for UI/debug only,
+  never the decision source). Second run = zero OS calls.
+- DATE triggers with the absolute instant, so device-TZ changes cannot move a notification.
+- Serialized + debounced. Triggers: local/sync data change, app start, foreground, device-TZ change,
+  notification or exact-alarm permission change (→ full reschedule).
+- Logout / session expired: `cancelAll()` before state flips; owner switch clears both tables.
+- Web: no-op adapter (`adapter.web.ts`); `expo-notifications` must not enter the web bundle.
 
-## Content
+## Content (ADR 0022)
 
-- Title: what + when in the event's zone ("Flight TK1035 departs at 10:15 (Istanbul time)").
-- Body: key practical info (terminal/gate, booking ref, address). No sensitive data beyond what the
-  user entered; consider lock-screen visibility.
-- `data: { tripId, dayId, itemId }` → tapping opens the item (handle cold start via
-  `getLastNotificationResponseAsync`).
+- What / when / where only. Title: title + local time in the event zone + city label, always (so
+  content and key never depend on the device zone). Body: route, terminal, address; use " – " / " · ", not "→".
+- **Never** booking ref, booking URL, seat, coach, cost or note text — not in title, body or `data`.
+- `data = { v: 1, kind: 'reminder', reminderId, tripId, target, targetId }`; route resolved at tap
+  time from SQLite (warm listener + cold-start last response, dedup by request id).
 
-## Platform specifics (verify against the SDK version in use)
+## Platform
 
-- **iOS:** max 64 pending local notifications per app → the N-limit + reconcile on foreground.
-  Permission prompt once; ask in context with a pre-prompt.
-- **Android:** create notification channels (e.g. `reminders`, high importance) before scheduling.
-  Android 13+ needs `POST_NOTIFICATIONS` runtime permission. Exact timing on Android 12+ may need
-  `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` — check current Expo docs and Play policy in the
-  Phase 8 ADR; otherwise notifications may be delayed by Doze.
-- Expo Go has limitations for notifications — use the dev build.
+- **iOS:** 64 pending limit → N = 50 + foreground reconcile. Not device-verified in v1.
+- **Android:** channel `reminders` (HIGH) created at start, before any permission request.
+  `POST_NOTIFICATIONS` asked in context (pre-prompt) the first time a reminder is added.
+  Exact alarms: declare `SCHEDULE_EXACT_ALARM` only; optional in-app hint calls
+  `requestExactAlarmPermissionsAsync()`; without the grant the library falls back to inexact
+  (Android 12+: up to ~1 h late). Not `USE_EXACT_ALARM` (Play-restricted), not `alarmClock`.
+- Device verification: one EAS `preview` APK, API via an HTTPS tunnel. Expo Go is not valid
+  evidence for cold-start tap or exact timing.
 
-## UX
+## UX (details in `docs/design/screens/reminders.md`)
 
-- Offsets: 1 day, 3 hours, 30 minutes, custom (absolute date/time in the event's zone or custom
-  offset). Multiple reminders per event allowed (dedupe identical ones).
-- Permission denied → reminders still saved; show "Notifications are off — Open Settings".
-- Show scheduled reminders on the item detail with their computed local fire time.
+- Presets 1 gün / 3 saat / 1 saat / 30 dk / saatinde + custom offset; one preset marked
+  "Önerilen". After saving a new transport/stay, a toast offers the suggested preset in one tap.
+  Nothing is ever auto-created.
+- Permission denied → reminders still saved; "Bildirimler kapalı — Ayarları aç".
+- Timeline rows with an active reminder show a bell icon with an a11y label.
 
 ## Tests (pure functions first)
 
-- Fire time across zones (device ≠ event zone), DST gap/overlap, past events dropped, N-limit
-  ordering, deterministic keys stable across runs and changed when event time changes.
-- Reconcile with a fake notifications adapter: initial schedule, no-op rerun, event moved →
-  cancel + reschedule, reminder deleted → cancel, logout → cancel all.
+- Fire time with device TZ ≠ event TZ, DST gap/overlap, past dropped, nearest-50 ordering, duplicate
+  collapse, keys stable and changed by time/offset/content.
+- Reconcile with a fake adapter: initial schedule, no-op rerun, event moved, reminder
+  disabled/deleted, OS lost a notification, permission change, logout → cancelAll, web → no calls.
+- Device limit of 5 on the client; server applies a 6th.
