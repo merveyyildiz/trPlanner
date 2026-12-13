@@ -38,13 +38,7 @@ function NativeProviders({ children }: { children: React.ReactNode }) {
 
   const { GestureHandlerRootView } = require('react-native-gesture-handler');
 
-  const { BottomSheetModalProvider } = require('@gorhom/bottom-sheet');
-
-  return (
-    <GestureHandlerRootView style={styles.fill}>
-      <BottomSheetModalProvider>{children}</BottomSheetModalProvider>
-    </GestureHandlerRootView>
-  );
+  return <GestureHandlerRootView style={styles.fill}>{children}</GestureHandlerRootView>;
 }
 
 export default function RootLayout() {

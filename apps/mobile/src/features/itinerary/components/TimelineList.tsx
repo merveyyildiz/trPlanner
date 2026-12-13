@@ -13,6 +13,7 @@ import {
   buildTransportRowModel,
   type TransportRowModel,
 } from '@/features/transport/transport-model';
+import type { MealDetail } from '@/features/meals/types';
 import type { TransportDetail } from '@/features/transport/types';
 import { Dialog, useTheme } from '@/ui';
 
@@ -42,6 +43,8 @@ export type TimelineListProps = {
   rows: readonly DayRow[];
   /** Transport details by item id, to render transport rows. */
   transportByItemId?: Readonly<Record<string, TransportDetail>>;
+  /** Meal details by item id, to show meal type and party size on meal rows. */
+  mealByItemId?: Readonly<Record<string, MealDetail>>;
   /** Extra text for derived rows (booking code, address), keyed by the derived row id. */
   derivedExtras?: Readonly<Record<string, DerivedExtras>>;
   mode: TimelineMode;
@@ -84,6 +87,7 @@ type DraggableRowProps = {
   item: ItineraryItem;
   view: RowView;
   transport: TransportRowModel | null;
+  meal: MealDetail | null;
   mode: TimelineMode;
   isFirst: boolean;
   isLast: boolean;
@@ -96,6 +100,7 @@ const DraggableRow = memo(function DraggableRow({
   item,
   view,
   transport,
+  meal,
   mode,
   isFirst,
   isLast,
@@ -108,6 +113,7 @@ const DraggableRow = memo(function DraggableRow({
       item={item}
       view={view}
       transport={transport}
+      meal={meal}
       mode={mode}
       isFirst={isFirst}
       isLast={isLast}
@@ -121,6 +127,7 @@ const DraggableRow = memo(function DraggableRow({
 export function TimelineList({
   rows,
   transportByItemId,
+  mealByItemId,
   derivedExtras,
   mode,
   dayTz,
@@ -293,6 +300,7 @@ export function TimelineList({
           item={item}
           view={views.get(item.id) as RowView}
           transport={transportModels.get(item.id) ?? null}
+          meal={mealByItemId?.[item.id] ?? null}
           mode={mode}
           isFirst={item.id === firstId}
           isLast={item.id === lastId}
@@ -301,7 +309,18 @@ export function TimelineList({
         />
       );
     },
-    [views, transportModels, derivedExtras, mode, firstId, lastId, onOpen, onAction, handleDerived],
+    [
+      views,
+      transportModels,
+      mealByItemId,
+      derivedExtras,
+      mode,
+      firstId,
+      lastId,
+      onOpen,
+      onAction,
+      handleDerived,
+    ],
   );
 
   return (

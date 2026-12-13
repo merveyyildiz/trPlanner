@@ -334,6 +334,8 @@ describe('a trip delete that conflicts', () => {
     const client = fakeClient();
     await syncAll(client);
     await deleteStay(db, stayId);
+    // The restore finds children by the trip delete's own timestamp, so the two must differ.
+    await new Promise((resolve) => setTimeout(resolve, 5));
     await deleteTrip(db, tripId);
 
     client.postAuth.mockImplementationOnce(tripDeleteConflicts(serverTrip()));

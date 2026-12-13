@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -7,6 +7,16 @@ import { CalendarOff, CalendarDays, Lightbulb, Plus } from 'lucide-react-native'
 import { isOutOfOrder, type StayBand } from '@trplanner/shared';
 
 import { useDb } from '@/features/data/DatabaseProvider';
+import {
+  createMeal,
+  MEAL_MESSAGES,
+  updateMeal,
+  type MealDetailInput,
+} from '@/features/meals/operations';
+import { useTripMealDetails } from '@/features/meals/use-meal';
+import { DayNotesStrip } from '@/features/notes/components/DayNotesStrip';
+import { dayContextLabel } from '@/features/notes/note-format';
+import { useNoteCount } from '@/features/notes/use-note-count';
 import { StayDetailSheet } from '@/features/stays/components/StayDetailSheet';
 import { StayFormModal } from '@/features/stays/components/StayFormModal';
 import { createStay, deleteStay, updateStay } from '@/features/stays/operations';
@@ -63,7 +73,7 @@ import { dayChipLabel } from './DayField';
 import { DayPickerSheet, type MoveTarget } from './DayPickerSheet';
 import { StayBandStrip, type DerivedExtras } from './DerivedRow';
 import { ItemDetailSheet } from './ItemDetailSheet';
-import { ItemFormModal } from './ItemFormModal';
+import { ItemFormHost } from './ItemFormHost';
 import { KindPickerSheet, type AddKind } from './KindPickerSheet';
 import { TimelineList } from './TimelineList';
 import type { RowAction } from './TimelineRow';
@@ -78,9 +88,14 @@ export type DayScreenProps = {
   tripId: string;
   /** null shows Fikirler (the trip's ideas) with the same list and row components. */
   dayId: string | null;
+  /**
+   * `item:<id>` or `stay:<id>`: open that record's sheet once (the overview links here). Handled a
+   * single time per value, and only when the record is on this day.
+   */
+  open?: string;
 };
 
-export function DayScreen({ tripId, dayId }: DayScreenProps) {
+export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
   const theme = useTheme();
   const router = useRouter();
   const db = useDb();
@@ -93,6 +108,7 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
   const ideas = useIdeas(tripId);
   const stayList = useStays(tripId);
   const counts = useItemCounts(tripId);
+  const meals = useTripMealDetails(tripId);
   const list = mode === 'ideas' ? ideas : timeline;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -182,6 +198,41 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
       toast.show({ message: 'Bu konaklama başka bir cihazda silindi.' });
     }
   }, [stayId, stayList.loading, selectedStay, toast]);
+
+  const deleteItemNotes = useNoteCount(
+    deleteFor === null ? null : { kind: 'item', itemId: deleteFor.id },
+  );
+  const deleteStayNotes = useNoteCount(
+    deleteStayFor === null ? null : { kind: 'stay', stayId: deleteStayFor.id },
+  );
+
+  const handledOpen = useRef<string | null>(null);
+  useEffect(() => {
+    if (open === undefined) {
+      // The param was cleared after handling, so the same link can open its sheet again.
+      handledOpen.current = null;
+      return;
+    }
+    if (handledOpen.current === open || list.loading || stayList.loading) {
+      return;
+    }
+    const [kind, id] = open.split(':');
+    if (kind === 'item' && id !== undefined && items.some((row) => row.id === id)) {
+      handledOpen.current = open;
+      router.setParams({ open: undefined });
+      setFromDerived(false);
+      setSelectedId(id);
+    } else if (kind === 'stay' && id !== undefined && staysById.has(id)) {
+      handledOpen.current = open;
+      router.setParams({ open: undefined });
+      setStayId(id);
+    } else {
+      // Not on this day (moved or deleted since the link was made): drop the request so a later
+      // sync cannot pop the sheet open unprompted.
+      handledOpen.current = open;
+      router.setParams({ open: undefined });
+    }
+  }, [open, list.loading, stayList.loading, items, staysById, router]);
 
   const defaultCurrency = useMemo(
     () => [...items].reverse().find((row) => row.cost_currency !== null)?.cost_currency ?? 'TRY',
@@ -280,13 +331,12 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
   const openBand = useCallback((band: StayBand) => setStayId(band.stayId), []);
 
   const submitItem = useCallback(
-    async (input: UpdateItemInput): Promise<void> => {
+    async (input: UpdateItemInput, meal?: MealDetailInput): Promise<void> => {
       const editing = form?.kind === 'item' ? form.item : null;
       if (editing === null) {
-        await createItem(db, {
+        const base = {
           tripId,
           dayId,
-          kind: input.kind ?? 'activity',
           title: input.title ?? '',
           description: input.description,
           startLocal: input.startLocal,
@@ -297,11 +347,23 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
           costCurrency: input.costCurrency,
           bookingRef: input.bookingRef,
           bookingUrl: input.bookingUrl,
-        });
+        };
+        if (input.kind === 'meal') {
+          await createMeal(db, { ...base, ...meal });
+        } else {
+          await createItem(db, { ...base, kind: input.kind ?? 'activity' });
+        }
         setForm(null);
         return;
       }
-      await updateItem(db, editing.id, input);
+      if (input.kind === 'meal') {
+        const result = await updateMeal(db, editing.id, { ...input, ...meal });
+        if (result.detailRetired) {
+          toast.show({ message: MEAL_MESSAGES.detailRetired });
+        }
+      } else {
+        await updateItem(db, editing.id, input);
+      }
       setForm(null);
       // Editing a time never moves the row. If it now contradicts its neighbours, offer to place it.
       if (dayId !== null && input.startLocal !== undefined && input.startLocal !== null) {
@@ -386,17 +448,14 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
   }, [db, deleteStayFor, toast]);
 
   const openAdd = useCallback(() => {
-    if (mode === 'ideas') {
-      setForm({ kind: 'item', item: null });
-    } else {
-      setKindPickerOpen(true);
-    }
-  }, [mode]);
+    setKindPickerOpen(true);
+  }, []);
 
   const pickKind = useCallback((kind: AddKind) => {
     setKindPickerOpen(false);
     switch (kind) {
       case 'activity':
+      case 'meal':
       case 'note':
         setForm({ kind: 'item', item: null, initialKind: kind });
         return;
@@ -495,6 +554,12 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
         totals={costTotals(items)}
         onAdd={openAdd}
       />
+      {mode === 'day' && currentDay !== null ? (
+        <DayNotesStrip
+          dayId={currentDay.id}
+          contextLabel={dayContextLabel(dayNumber, currentDay.date)}
+        />
+      ) : null}
       {timeline.bands.map((band) => (
         <StayBandStrip key={band.stayId} band={band} onPress={openBand} />
       ))}
@@ -569,6 +634,7 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
       <TimelineList
         rows={rows}
         transportByItemId={timeline.transportByItemId}
+        mealByItemId={meals.mealByItemId}
         derivedExtras={derivedExtras}
         mode={mode}
         dayTz={dayTz}
@@ -586,6 +652,7 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
 
       <KindPickerSheet
         visible={kindPickerOpen}
+        ideas={mode === 'ideas'}
         onPick={pickKind}
         onDismiss={() => setKindPickerOpen(false)}
       />
@@ -640,7 +707,7 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
       />
 
       {itemForm !== null ? (
-        <ItemFormModal
+        <ItemFormHost
           item={itemForm.item}
           initialKind={itemForm.initialKind}
           context={{ baseDate: mode === 'ideas' ? null : formDate, zone: dayTz }}
@@ -680,7 +747,7 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
         message={
           deleteFor === null
             ? undefined
-            : `"${deleteFor.title}" bu cihazdan ve eşitlenince diğer cihazlardan kaldırılır.`
+            : `"${deleteFor.title}" bu cihazdan ve eşitlenince diğer cihazlardan kaldırılır.${deleteItemNotes > 0 ? ' Notları da silinir.' : ''}`
         }
         onRequestClose={() => setDeleteFor(null)}
         actions={[
@@ -692,7 +759,7 @@ export function DayScreen({ tripId, dayId }: DayScreenProps) {
       <Dialog
         visible={deleteStayFor !== null}
         title={deleteStayFor === null ? 'Silinsin mi?' : `${deleteStayFor.name} silinsin mi?`}
-        message="Giriş ve çıkış satırları da kalkar. Bu cihazdan ve eşitlenince diğer cihazlardan kaldırılır."
+        message={`Giriş ve çıkış kayıtları${deleteStayNotes > 0 ? ` ve ${deleteStayNotes} not` : ''} da silinir. Bu cihazdan ve eşitlenince diğer cihazlardan kaldırılır.`}
         onRequestClose={() => setDeleteStayFor(null)}
         actions={[
           { label: 'Sil', tone: 'danger', onPress: () => void confirmDeleteStay() },

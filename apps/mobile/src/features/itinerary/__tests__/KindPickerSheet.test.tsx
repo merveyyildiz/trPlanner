@@ -28,21 +28,21 @@ jest.mock('@/ui/components/Sheet', () => {
 // @/ui re-exports PageHeader, which pulls in expo-router's ESM navigation stack; not needed here.
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn() }) }));
 
-function renderPicker(visible = true) {
+function renderPicker(visible = true, ideas = false) {
   const onPick = jest.fn();
   render(
     <ThemeProvider scheme="light">
-      <KindPickerSheet visible={visible} onPick={onPick} onDismiss={jest.fn()} />
+      <KindPickerSheet visible={visible} ideas={ideas} onPick={onPick} onDismiss={jest.fn()} />
     </ThemeProvider>,
   );
   return onPick;
 }
 
 describe('KindPickerSheet', () => {
-  it('asks what to add and offers Aktivite, Ulaşım, Konaklama and Not', () => {
+  it('asks what to add and offers Aktivite, Yeme & içme, Ulaşım, Konaklama and Not', () => {
     renderPicker();
     expect(screen.getByText('Ne eklemek istiyorsun?')).toBeTruthy();
-    for (const name of ['Aktivite', 'Ulaşım', 'Konaklama', 'Not']) {
+    for (const name of ['Aktivite', 'Yeme & içme', 'Ulaşım', 'Konaklama', 'Not']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
   });
@@ -56,6 +56,7 @@ describe('KindPickerSheet', () => {
 
   it.each([
     ['Aktivite', 'activity'],
+    ['Yeme & içme', 'meal'],
     ['Ulaşım', 'transport'],
     ['Konaklama', 'stay'],
     ['Not', 'note'],
@@ -63,6 +64,15 @@ describe('KindPickerSheet', () => {
     const onPick = renderPicker();
     fireEvent.press(screen.getByRole('button', { name }));
     expect(onPick).toHaveBeenCalledWith(kind);
+  });
+
+  it('hides what needs a date in Fikirler', () => {
+    renderPicker(true, true);
+    for (const name of ['Aktivite', 'Yeme & içme', 'Not']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: 'Ulaşım' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Konaklama' })).toBeNull();
   });
 
   it('renders nothing while closed', () => {

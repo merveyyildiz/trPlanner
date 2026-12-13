@@ -87,14 +87,14 @@ function FieldConflictBody({
               <Text variant="titleMedium">{label}</Text>
               <Option
                 heading="Benimki"
-                value={formatConflictValue(conflict.my_value)}
+                value={formatConflictValue(conflict.my_value, conflict.field_name)}
                 fieldName={label}
                 selected={choices[field] === 'mine'}
                 onPress={() => onChoose(field, 'mine')}
               />
               <Option
                 heading="Karşıdaki"
-                value={formatConflictValue(conflict.their_value)}
+                value={formatConflictValue(conflict.their_value, conflict.field_name)}
                 fieldName={label}
                 selected={choices[field] === 'theirs'}
                 onPress={() => onChoose(field, 'theirs')}
@@ -167,7 +167,8 @@ export function ConflictDetailSheet({
     const remoteDeleted = recordConflict.conflict_type === 'delete_vs_edit';
     // A transport detail cannot be restored on its own (its id is its item's); restoring the item
     // carries it. So only the delete is offered here.
-    const detailOnly = remoteDeleted && group.entity === 'transport';
+    const detailOnly =
+      remoteDeleted && (group.entity === 'transport' || group.entity === 'meal_details');
     content = (
       <>
         <Text variant="bodyLarge">

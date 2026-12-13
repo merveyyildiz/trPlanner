@@ -13,8 +13,8 @@ export const KIND_LABEL: Record<ItemKind, string> = {
   note: 'Not',
 };
 
-/** Only these kinds can be created or chosen in Phase 5; the others render read-only (ADR 0012). */
-export const SELECTABLE_KINDS: readonly ItemKind[] = ['activity', 'note'];
+/** Kinds the item form can create or switch between; transport and stays have their own forms. */
+export const SELECTABLE_KINDS: readonly ItemKind[] = ['activity', 'meal', 'note'];
 
 /** HH:mm of a wall-clock `YYYY-MM-DDTHH:mm`, which is already in the item's own zone. */
 export function timeOf(local: string | null): string | null {

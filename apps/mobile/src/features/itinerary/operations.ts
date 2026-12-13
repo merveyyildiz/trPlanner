@@ -21,6 +21,8 @@ import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
 import { enqueue, parseOrThrow, ValidationError } from '@/features/trips/mutation-helpers';
 import { getTripById, getTripDayById } from '@/features/trips/trip-repository';
+import { tombstoneMealDetail } from '@/features/meals/cascade';
+import { dropQueuedNoteWrites } from '@/features/notes/cascade';
 import { tombstoneTransportDetail } from '@/features/transport/cascade';
 
 import {
@@ -123,55 +125,62 @@ export function placementKey(
     : sortKeyAfter(siblings.at(-1)?.sort_key ?? null);
 }
 
-export async function createItem(db: SQLiteDatabase, input: CreateItemInput): Promise<string> {
+/** The create steps inside the caller's transaction (meals add their detail row to it). */
+export async function insertItemWithin(
+  tx: Tx,
+  input: CreateItemInput,
+  now: string,
+): Promise<string> {
   const id = randomUUID();
-  const now = new Date().toISOString();
-
-  await runInTransaction(db, async (tx) => {
-    const zone = await zoneFor(tx, input.tripId, input.dayId);
-    const startLocal = input.startLocal ?? null;
-    const endLocal = input.endLocal ?? null;
-    const times = {
-      start_local: startLocal,
-      start_tz: startLocal === null ? null : zone,
-      end_local: endLocal,
-      end_tz: endLocal === null ? null : zone,
-    };
-    const siblings = await siblingsOf(tx, input.tripId, input.dayId);
-    const patch = parseOrThrow(ItineraryItemCreatePatch, {
-      trip_id: input.tripId,
-      day_id: input.dayId,
-      kind: input.kind,
-      title: input.title,
-      description: input.description ?? null,
-      ...times,
-      duration_minutes: input.durationMinutes ?? null,
-      location_text: input.locationText ?? null,
-      cost_minor: input.costMinor ?? null,
-      cost_currency: input.costCurrency ?? null,
-      booking_ref: input.bookingRef ?? null,
-      booking_url: input.bookingUrl ?? null,
-      sort_key: placementKey(siblings, times),
-    });
-    await upsertItem(tx, {
-      id,
-      ...patch,
-      version: 0,
-      server_seq: 0,
-      created_at: now,
-      updated_at: now,
-      deleted_at: null,
-    });
-    await enqueue(tx, {
-      entity: 'itinerary_items',
-      entityId: id,
-      op: 'create',
-      patch,
-      baseVersion: 0,
-      baseSnapshot: {},
-      now,
-    });
+  const zone = await zoneFor(tx, input.tripId, input.dayId);
+  const startLocal = input.startLocal ?? null;
+  const endLocal = input.endLocal ?? null;
+  const times = {
+    start_local: startLocal,
+    start_tz: startLocal === null ? null : zone,
+    end_local: endLocal,
+    end_tz: endLocal === null ? null : zone,
+  };
+  const siblings = await siblingsOf(tx, input.tripId, input.dayId);
+  const patch = parseOrThrow(ItineraryItemCreatePatch, {
+    trip_id: input.tripId,
+    day_id: input.dayId,
+    kind: input.kind,
+    title: input.title,
+    description: input.description ?? null,
+    ...times,
+    duration_minutes: input.durationMinutes ?? null,
+    location_text: input.locationText ?? null,
+    cost_minor: input.costMinor ?? null,
+    cost_currency: input.costCurrency ?? null,
+    booking_ref: input.bookingRef ?? null,
+    booking_url: input.bookingUrl ?? null,
+    sort_key: placementKey(siblings, times),
   });
+  await upsertItem(tx, {
+    id,
+    ...patch,
+    version: 0,
+    server_seq: 0,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  });
+  await enqueue(tx, {
+    entity: 'itinerary_items',
+    entityId: id,
+    op: 'create',
+    patch,
+    baseVersion: 0,
+    baseSnapshot: {},
+    now,
+  });
+  return id;
+}
+
+export async function createItem(db: SQLiteDatabase, input: CreateItemInput): Promise<string> {
+  const now = new Date().toISOString();
+  const id = await runInTransaction(db, (tx) => insertItemWithin(tx, input, now));
   emitLocalWrite();
   return id;
 }
@@ -214,9 +223,15 @@ export async function writeItemChange(
   if (cost !== null) {
     throw new ValidationError(cost);
   }
-  parseOrThrow(ItineraryItemUpdatePatch, changed);
+  const parsed = parseOrThrow(ItineraryItemUpdatePatch, changed);
+  // The schema normalises the URL scheme; store and send that form so it matches the server's copy.
+  let stored = next;
+  if (typeof parsed.booking_url === 'string' && parsed.booking_url !== changed.booking_url) {
+    changed.booking_url = parsed.booking_url;
+    stored = { ...next, booking_url: parsed.booking_url };
+  }
 
-  await upsertItem(tx, { ...next, updated_at: now });
+  await upsertItem(tx, { ...stored, updated_at: now });
   await enqueue(tx, {
     entity: 'itinerary_items',
     entityId: current.id,
@@ -259,51 +274,59 @@ export async function updateItem(
   input: UpdateItemInput,
 ): Promise<void> {
   const now = new Date().toISOString();
-  const changed = await runInTransaction(db, async (tx) => {
-    const current = await requireItem(tx, id);
-    const next: ItineraryItem = { ...current };
-    const set = <K extends keyof ItineraryItem>(
-      key: K,
-      value: ItineraryItem[K] | undefined,
-    ): void => {
-      if (value !== undefined) {
-        next[key] = value;
-      }
-    };
-    set('kind', input.kind);
-    set('title', input.title?.trim());
-    set('description', input.description);
-    set('duration_minutes', input.durationMinutes);
-    set('location_text', input.locationText);
-    set('cost_minor', input.costMinor);
-    set('cost_currency', input.costCurrency);
-    set('booking_ref', input.bookingRef);
-    set('booking_url', input.bookingUrl);
-
-    if (input.startLocal !== undefined || input.endLocal !== undefined) {
-      const zone = await zoneFor(tx, current.trip_id, await homeDayId(tx, current));
-      if (input.startLocal !== undefined) {
-        next.start_local = input.startLocal;
-        next.start_tz = input.startLocal === null ? null : (current.start_tz ?? zone);
-        if (input.startLocal === null) {
-          // An end without a start is invalid, so clearing the start clears the end too.
-          next.end_local = null;
-          next.end_tz = null;
-        }
-      }
-      if (input.endLocal !== undefined && next.start_local !== null) {
-        next.end_local = input.endLocal;
-        next.end_tz = input.endLocal === null ? null : (current.end_tz ?? zone);
-      }
-    }
-    // A kind change away from transport leaves the detail untouched on purpose: the ACTIVE join
-    // hides it while the item is not a transport, and a conflicted kind change must never have
-    // destroyed it. Switching back to transport shows it again.
-    return writeItemChange(tx, current, next, now);
-  });
+  const changed = await runInTransaction(db, (tx) => updateItemWithin(tx, id, input, now));
   if (changed) {
     emitLocalWrite();
   }
+}
+
+/** The update steps inside the caller's transaction (meals edit the detail row in the same one). */
+export async function updateItemWithin(
+  tx: Tx,
+  id: string,
+  input: UpdateItemInput,
+  now: string,
+): Promise<boolean> {
+  const current = await requireItem(tx, id);
+  const next: ItineraryItem = { ...current };
+  const set = <K extends keyof ItineraryItem>(
+    key: K,
+    value: ItineraryItem[K] | undefined,
+  ): void => {
+    if (value !== undefined) {
+      next[key] = value;
+    }
+  };
+  set('kind', input.kind);
+  set('title', input.title?.trim());
+  set('description', input.description);
+  set('duration_minutes', input.durationMinutes);
+  set('location_text', input.locationText);
+  set('cost_minor', input.costMinor);
+  set('cost_currency', input.costCurrency);
+  set('booking_ref', input.bookingRef);
+  set('booking_url', input.bookingUrl);
+
+  if (input.startLocal !== undefined || input.endLocal !== undefined) {
+    const zone = await zoneFor(tx, current.trip_id, await homeDayId(tx, current));
+    if (input.startLocal !== undefined) {
+      next.start_local = input.startLocal;
+      next.start_tz = input.startLocal === null ? null : (current.start_tz ?? zone);
+      if (input.startLocal === null) {
+        // An end without a start is invalid, so clearing the start clears the end too.
+        next.end_local = null;
+        next.end_tz = null;
+      }
+    }
+    if (input.endLocal !== undefined && next.start_local !== null) {
+      next.end_local = input.endLocal;
+      next.end_tz = input.endLocal === null ? null : (current.end_tz ?? zone);
+    }
+  }
+  // A kind change away from transport leaves the detail untouched on purpose: the ACTIVE join
+  // hides it while the item is not a transport, and a conflicted kind change must never have
+  // destroyed it. Switching back to transport shows it again.
+  return writeItemChange(tx, current, next, now);
 }
 
 /** Removes start and end (duration is kept) without changing the item's position. */
@@ -330,8 +353,13 @@ export async function deleteItem(db: SQLiteDatabase, id: string): Promise<void> 
     if (item === null) {
       return false;
     }
-    // Local-only: the server cascades the item delete to its detail (see cascade.ts).
+    // Local-only: the server cascades the item delete to its detail and notes (see cascade.ts).
     await tombstoneTransportDetail(tx, id, now);
+    await tombstoneMealDetail(tx, id, now);
+    // Notes on the item are hidden by their live-parent join; only never-sent ones are dropped.
+    if (item.version === 0) {
+      await dropQueuedNoteWrites(tx, { itemId: id }, now);
+    }
     await softDeleteItem(tx, id, now);
     await enqueue(tx, {
       entity: 'itinerary_items',

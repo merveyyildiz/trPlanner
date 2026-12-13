@@ -4,7 +4,7 @@ import { migrateLegacyItems } from './migrations/items-to-itinerary';
 
 // SCHEMA_V1..V4 are exported only so upgrade tests can build a legacy database.
 // Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const SCHEMA_V1 = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -239,6 +239,47 @@ const SCHEMA_V5 = `
   CREATE INDEX IF NOT EXISTS transport_trip_id_idx ON transport(trip_id);
 `;
 
+// ADR 0017/0018. Mirrors PostgreSQL `meal_details` and `notes` without user_id. `meal_details.id` IS
+// the itinerary item's id (1:1). `pinned` is INTEGER 0/1 (SQLite has no boolean); repositories map it.
+// Targets are real foreign keys with an "at most one target" CHECK; no target = trip-level note.
+export const SCHEMA_V6 = `
+  CREATE TABLE IF NOT EXISTS meal_details (
+    id TEXT PRIMARY KEY NOT NULL REFERENCES itinerary_items(id),
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    meal_type TEXT CHECK(meal_type IS NULL OR meal_type IN ('breakfast', 'brunch', 'lunch', 'dinner', 'coffee', 'snack', 'drinks')),
+    party_size INTEGER CHECK(party_size IS NULL OR (party_size >= 1 AND party_size <= 30)),
+    website TEXT CHECK(website IS NULL OR (length(website) <= 2000 AND (website LIKE 'http://%' OR website LIKE 'https://%'))),
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS meal_details_server_seq_idx ON meal_details(server_seq);
+  CREATE INDEX IF NOT EXISTS meal_details_trip_id_idx ON meal_details(trip_id);
+
+  CREATE TABLE IF NOT EXISTS notes (
+    id TEXT PRIMARY KEY NOT NULL,
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    day_id TEXT REFERENCES trip_days(id),
+    item_id TEXT REFERENCES itinerary_items(id),
+    stay_id TEXT REFERENCES stays(id),
+    body TEXT NOT NULL CHECK(length(body) >= 1 AND length(body) <= 10000),
+    pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1)),
+    version INTEGER NOT NULL DEFAULT 0,
+    server_seq INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    CHECK((day_id IS NOT NULL) + (item_id IS NOT NULL) + (stay_id IS NOT NULL) <= 1)
+  );
+  CREATE INDEX IF NOT EXISTS notes_server_seq_idx ON notes(server_seq);
+  CREATE INDEX IF NOT EXISTS notes_trip_id_idx ON notes(trip_id);
+  CREATE INDEX IF NOT EXISTS notes_day_id_idx ON notes(day_id);
+  CREATE INDEX IF NOT EXISTS notes_item_id_idx ON notes(item_id);
+  CREATE INDEX IF NOT EXISTS notes_stay_id_idx ON notes(stay_id);
+`;
+
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   // Connection settings must be applied outside the migration transaction.
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -275,6 +316,10 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     if (version < 5) {
       // Purely additive: no existing row or outbox entry is touched.
       await db.execAsync(SCHEMA_V5);
+    }
+    if (version < 6) {
+      // Purely additive, like V5.
+      await db.execAsync(SCHEMA_V6);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

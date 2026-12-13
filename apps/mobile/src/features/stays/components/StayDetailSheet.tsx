@@ -4,6 +4,7 @@ import { BedDouble } from 'lucide-react-native';
 import { CopyRefButton } from '@/features/itinerary/components/CopyRefButton';
 import { formatMoney } from '@/features/itinerary/item-format';
 import { dateWithWeekday, spellOut } from '@/features/transport/transport-model';
+import { NotesSection } from '@/features/notes/components/NotesSection';
 import { Button, Sheet, Text, useTheme, withOpacity } from '@/ui';
 
 import { nightsLabel } from '../stay-form';
@@ -91,6 +92,8 @@ export function StayDetailSheet({ stay, onClose, onEdit, onDelete }: StayDetailS
               onPress={() => void Linking.openURL(stay.booking_url ?? '')}
             />
           ) : null}
+
+          <NotesSection target={{ kind: 'stay', stayId: stay.id }} contextLabel={stay.name} />
 
           <View style={{ gap: theme.space.sm, marginTop: theme.space.sm }}>
             <Button label="Düzenle" onPress={() => onEdit(stay)} />

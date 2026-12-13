@@ -46,6 +46,11 @@ export const FIELD_LABELS: Record<string, string> = {
   check_in_time: 'Giriş saati',
   check_out_date: 'Çıkış tarihi',
   check_out_time: 'Çıkış saati',
+  meal_type: 'Öğün',
+  party_size: 'Kişi sayısı',
+  website: 'Web sitesi',
+  body: 'Not metni',
+  pinned: 'Sabitlenmiş',
 };
 
 export const ENTITY_LABELS: Record<string, string> = {
@@ -55,6 +60,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   itinerary_items: 'Öğe',
   stays: 'Konaklama',
   transport: 'Ulaşım',
+  meal_details: 'Öğün',
+  notes: 'Not',
 };
 
 export type ConflictGroup = {
@@ -104,12 +111,34 @@ export function parseConflictValue(value: string | null): unknown {
   }
 }
 
-export function formatConflictValue(value: string | null): string {
+const MEAL_TYPE_LABELS: Record<string, string> = {
+  breakfast: 'Kahvaltı',
+  brunch: 'Brunch',
+  lunch: 'Öğle',
+  dinner: 'Akşam',
+  coffee: 'Kahve',
+  snack: 'Atıştırmalık',
+  drinks: 'İçki',
+};
+
+export function formatConflictValue(value: string | null, field: string | null = null): string {
   const parsed = parseConflictValue(value);
   if (parsed === null || parsed === undefined || parsed === '') {
     return 'Boş';
   }
+  if (typeof parsed === 'boolean') {
+    return parsed ? 'Evet' : 'Hayır';
+  }
+  if (field === 'meal_type' && typeof parsed === 'string') {
+    return MEAL_TYPE_LABELS[parsed] ?? parsed;
+  }
   return typeof parsed === 'string' ? parsed : String(parsed);
+}
+
+/** A note has no title: its first line stands in, capped so a long line cannot fill the sheet. */
+function firstLine(body: string): string {
+  const line = body.split('\n', 1)[0]?.trim() ?? '';
+  return line.length > 60 ? `${line.slice(0, 57)}…` : line;
 }
 
 // Deleted rows are included on purpose: a delete-vs-edit conflict is about a tombstoned record.
@@ -154,6 +183,14 @@ export async function getRecordTitle(
       );
       return row?.name ?? entityLabel(entity);
     }
+    case 'notes': {
+      const row = await db.getFirstAsync<{ body: string }>(
+        'SELECT body FROM notes WHERE id = ?',
+        entityId,
+      );
+      return row === null ? entityLabel(entity) : firstLine(row.body);
+    }
+    case 'meal_details':
     case 'transport': {
       // The detail has no title of its own; the item it belongs to carries it.
       const row = await db.getFirstAsync<{ title: string }>(

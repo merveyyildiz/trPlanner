@@ -4,7 +4,25 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { Copy, MapPin } from 'lucide-react-native';
 
-import { Button, Sheet, Text, kindColorKey, kindIcon, useTheme, useToast, withOpacity } from '@/ui';
+import {
+  MEAL_BADGE_LABEL,
+  mealTypeIcon,
+  partySizeLabel,
+  websiteHost,
+} from '@/features/meals/meal-format';
+import { useMealDetail } from '@/features/meals/use-meal';
+import { NotesSection } from '@/features/notes/components/NotesSection';
+import {
+  Button,
+  Sheet,
+  Text,
+  kindColorKey,
+  kindIcon,
+  kindIconColorKey,
+  useTheme,
+  useToast,
+  withOpacity,
+} from '@/ui';
 
 import { cityOf, formatMoney, KIND_LABEL } from '../item-format';
 import { buildRowViews, type TimelineMode } from '../timeline-model';
@@ -56,8 +74,18 @@ export function ItemDetailSheet({
     toast.show({ message: 'Rezervasyon kodu kopyalandı' });
   };
 
-  const KindIcon = item === null ? null : kindIcon(item.kind);
+  const { meal } = useMealDetail(item?.kind === 'meal' ? item.id : null);
+  const mealIcon = meal === null ? null : mealTypeIcon(meal.meal_type);
+  const KindIcon = item === null ? null : (mealIcon ?? kindIcon(item.kind));
   const tint = item === null ? theme.color.textMuted : theme.color[kindColorKey(item.kind)];
+  const iconColor =
+    item === null ? theme.color.textMuted : theme.color[kindIconColorKey(item.kind)];
+  const badgeLabel =
+    item === null
+      ? ''
+      : meal?.meal_type != null
+        ? MEAL_BADGE_LABEL[meal.meal_type]
+        : KIND_LABEL[item.kind];
 
   const timeLine =
     view === null || view.timeLabel === null || mode === 'ideas'
@@ -84,8 +112,8 @@ export function ItemDetailSheet({
               },
             ]}
           >
-            <KindIcon size={14} color={tint} />
-            <Text variant="labelMedium">{KIND_LABEL[item.kind]}</Text>
+            <KindIcon size={14} color={iconColor} />
+            <Text variant="labelMedium">{badgeLabel}</Text>
           </View>
 
           {timeLine !== null ? (
@@ -115,6 +143,10 @@ export function ItemDetailSheet({
             <Text variant="bodySmall" tone="textMuted">
               Saat çakışıyor: {view.overlapWith}
             </Text>
+          ) : null}
+
+          {meal?.party_size != null ? (
+            <Text variant="bodyMedium">{partySizeLabel(meal.party_size)}</Text>
           ) : null}
 
           {item.description !== null && item.description !== '' ? (
@@ -164,6 +196,15 @@ export function ItemDetailSheet({
               onPress={() => void Linking.openURL(item.booking_url ?? '')}
             />
           ) : null}
+          {meal?.website != null && meal.website !== '' ? (
+            <Button
+              label={`Web sitesini aç (${websiteHost(meal.website)})`}
+              variant="secondary"
+              onPress={() => void Linking.openURL(meal.website ?? '')}
+            />
+          ) : null}
+
+          <NotesSection target={{ kind: 'item', itemId: item.id }} contextLabel={item.title} />
 
           <View style={{ gap: theme.space.sm, marginTop: theme.space.sm }}>
             <Button label="Düzenle" onPress={() => onEdit(item)} />

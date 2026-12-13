@@ -4,6 +4,7 @@ import { Info } from 'lucide-react-native';
 import { CopyRefButton } from '@/features/itinerary/components/CopyRefButton';
 import { formatMoney } from '@/features/itinerary/item-format';
 import type { ItineraryItem } from '@/features/itinerary/types';
+import { NotesSection } from '@/features/notes/components/NotesSection';
 import { Button, Sheet, Text, useTheme, withOpacity } from '@/ui';
 
 import {
@@ -249,6 +250,8 @@ export function TransportDetailSheet({
               onPress={() => void Linking.openURL(item.booking_url ?? '')}
             />
           ) : null}
+
+          <NotesSection target={{ kind: 'item', itemId: item.id }} contextLabel={model.route} />
 
           <View style={{ gap: theme.space.sm, marginTop: theme.space.sm }}>
             <Button label="Düzenle" onPress={() => onEdit(item)} />

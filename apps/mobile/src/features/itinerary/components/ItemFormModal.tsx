@@ -9,6 +9,10 @@ import {
   View,
 } from 'react-native';
 
+import type { MealDetailInput } from '@/features/meals/operations';
+import { MealTypeChips } from '@/features/meals/components/MealTypeChips';
+import { PartySizeStepper } from '@/features/meals/components/PartySizeStepper';
+import type { MealDetail } from '@/features/meals/types';
 import { Chip, Dialog, Text, TextField, useTheme } from '@/ui';
 
 import {
@@ -32,7 +36,10 @@ export type ItemFormModalProps = {
   defaultCurrency: string;
   /** Kind preselected when adding (the day's kind picker chose it). */
   initialKind?: ItemKind;
-  onSubmit: (input: UpdateItemInput) => Promise<void>;
+  /** The item's meal detail, when editing a meal that has one. */
+  meal?: MealDetail | null;
+  /** `meal` is passed (as 2nd argument) only when the kind is `meal`. */
+  onSubmit: (input: UpdateItemInput, meal?: MealDetailInput) => Promise<void>;
   onClose: () => void;
 };
 
@@ -51,6 +58,7 @@ export function ItemFormModal({
   context,
   defaultCurrency,
   initialKind,
+  meal = null,
   onSubmit,
   onClose,
 }: ItemFormModalProps) {
@@ -59,8 +67,8 @@ export function ItemFormModal({
     () =>
       item === null
         ? { ...emptyFormValues(defaultCurrency), kind: initialKind ?? 'activity' }
-        : valuesFromItem(item, defaultCurrency),
-    [item, defaultCurrency, initialKind],
+        : valuesFromItem(item, defaultCurrency, meal),
+    [item, defaultCurrency, initialKind, meal],
   );
   const [values, setValues] = useState<ItemFormValues>(initial);
   const [touched, setTouched] = useState<ReadonlySet<FieldName>>(new Set());
@@ -80,6 +88,7 @@ export function ItemFormModal({
   const timed = context.baseDate !== null;
   const reservedKind = item !== null && !SELECTABLE_KINDS.includes(item.kind);
   const isNote = values.kind === 'note';
+  const isMeal = values.kind === 'meal';
   const endsNextDay =
     timed &&
     values.endMode === 'end' &&
@@ -96,7 +105,11 @@ export function ItemFormModal({
     setSaving(true);
     setSaveFailed(false);
     try {
-      await onSubmit(result.input);
+      if (result.meal === null) {
+        await onSubmit(result.input);
+      } else {
+        await onSubmit(result.input, result.meal);
+      }
     } catch {
       setSaveFailed(true);
       setSaving(false);
@@ -191,15 +204,36 @@ export function ItemFormModal({
               set('title', text);
               touch('title');
             }}
-            placeholder="Örn. Kolezyum turu"
+            placeholder={isMeal ? 'Örn. Café Central' : 'Örn. Kolezyum turu'}
             autoFocus={item === null}
             error={shown('title')}
           />
 
+          {isMeal ? (
+            <>
+              <MealTypeChips value={values.mealType} onChange={(type) => set('mealType', type)} />
+              <PartySizeStepper
+                value={values.partySize}
+                onChange={(size) => set('partySize', size)}
+              />
+              <TextField
+                label="Web sitesi"
+                value={values.website}
+                onChangeText={(text) => set('website', text)}
+                onBlur={() => touch('website')}
+                placeholder="https://…"
+                keyboardType="url"
+                autoCapitalize="none"
+                autoCorrect={false}
+                error={shown('website')}
+              />
+            </>
+          ) : null}
+
           {timed ? (
             <View style={{ gap: theme.space.md }}>
               <TextField
-                label="Başlangıç saati (SS:dd)"
+                label={isMeal ? 'Saat / rezervasyon saati (SS:dd)' : 'Başlangıç saati (SS:dd)'}
                 value={values.start}
                 onChangeText={(text) => set('start', maskTime(text))}
                 onBlur={() => touch('start')}
@@ -284,7 +318,7 @@ export function ItemFormModal({
             <>
               <View style={{ gap: theme.space.sm }}>
                 <TextField
-                  label="Ücret"
+                  label={isMeal ? 'Tahmini ücret' : 'Ücret'}
                   value={values.costAmount}
                   onChangeText={(text) => set('costAmount', text)}
                   onBlur={() => touch('cost')}

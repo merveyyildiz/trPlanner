@@ -5,6 +5,9 @@ import { SyncEntity, getSyncEntityMeta } from '@trplanner/shared';
 import { softDeleteItem } from '@/features/itinerary/repository';
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
+import { restoreMealDetail, tombstoneMealDetail } from '@/features/meals/cascade';
+import { softDeleteMealDetail } from '@/features/meals/repository';
+import { softDeleteNote } from '@/features/notes/repository';
 import { softDeleteStay } from '@/features/stays/repository';
 import { restoreTransportDetail, tombstoneTransportDetail } from '@/features/transport/cascade';
 import { softDeleteTransport } from '@/features/transport/repository';
@@ -38,6 +41,8 @@ const TABLES: Record<SyncEntity, string> = {
   itinerary_items: 'itinerary_items',
   stays: 'stays',
   transport: 'transport',
+  meal_details: 'meal_details',
+  notes: 'notes',
 };
 
 // Columns accepted by each entity's create patch; a restored copy is built from exactly these.
@@ -93,13 +98,20 @@ const CREATE_FIELDS: Record<SyncEntity, readonly string[]> = {
     'seat',
     'travel_class',
   ],
+  meal_details: ['trip_id', 'meal_type', 'party_size', 'website'],
+  notes: ['trip_id', 'day_id', 'item_id', 'stay_id', 'body', 'pinned'],
 };
 
 type Row = Record<string, unknown>;
 
 async function readRow(db: SQLiteDatabase, entity: SyncEntity, id: string): Promise<Row | null> {
   // The table name comes from the fixed map above, never from input.
-  return db.getFirstAsync<Row>(`SELECT * FROM ${TABLES[entity]} WHERE id = ?`, id);
+  const row = await db.getFirstAsync<Row>(`SELECT * FROM ${TABLES[entity]} WHERE id = ?`, id);
+  if (row !== null && entity === 'notes') {
+    // SQLite stores the flag as 0/1; the wire and the conflict values use a boolean.
+    row.pinned = row.pinned === 1 || row.pinned === true;
+  }
+  return row;
 }
 
 function asRecord(value: unknown): Row {
@@ -189,7 +201,7 @@ async function resolveRecord(
   const row = await readRow(tx, entity, entityId);
   if (row === null || choice === 'theirs') {
     // Accepting the other side needs no change: the local row already is the server copy. The one
-    // exception is a transport item kept after my delete: its detail was tombstoned locally only
+    // exception is a transport or meal item kept after my delete: its detail was tombstoned locally only
     // (no delete was sent), so it comes back with the item.
     if (
       row !== null &&
@@ -198,6 +210,7 @@ async function resolveRecord(
       row.deleted_at === null
     ) {
       await restoreTransportDetail(tx, entityId);
+      await restoreMealDetail(tx, entityId);
     }
     // A kept trip needs nothing here: its children were already restored when the conflict was
     // detected (sync-engine settleConflict), so trip and children were visible together all along.
@@ -219,6 +232,7 @@ async function resolveRecord(
       case 'itinerary_items':
         // Local-only detail tombstone, as everywhere else a transport item is deleted.
         await tombstoneTransportDetail(tx, entityId, now);
+        await tombstoneMealDetail(tx, entityId, now);
         await softDeleteItem(tx, entityId, now);
         break;
       case 'stays':
@@ -226,6 +240,12 @@ async function resolveRecord(
         break;
       case 'transport':
         await softDeleteTransport(tx, entityId, now);
+        break;
+      case 'meal_details':
+        await softDeleteMealDetail(tx, entityId, now);
+        break;
+      case 'notes':
+        await softDeleteNote(tx, entityId, now);
         break;
       default: {
         const unreachable: never = entity;
@@ -254,7 +274,7 @@ async function resolveRecord(
 
   // Restore: the server has no un-delete operation (an update on a tombstone is always answered
   // with `conflict`), so the record comes back as a new copy carrying the user's edits.
-  if (entity === 'transport') {
+  if (entity === 'transport' || entity === 'meal_details') {
     // A detail's id must equal its item's id, so it cannot come back as a fresh copy and the
     // server cannot un-delete it. The transaction rolls back and the conflict stays for "theirs".
     throw new Error('Kayıt geri yüklenemedi.');
@@ -264,6 +284,9 @@ async function resolveRecord(
   const createPatch: Row = {};
   for (const field of CREATE_FIELDS[entity]) {
     createPatch[field] = source[field] ?? null;
+  }
+  if (entity === 'notes') {
+    await retargetOrphanedNote(tx, createPatch);
   }
   const checked = getSyncEntityMeta(entity).createSchema.safeParse(createPatch);
   if (!checked.success) {
@@ -281,18 +304,48 @@ async function resolveRecord(
   });
   await queue(tx, entity, newId, 'create', asRecord(checked.data), 0, {}, now);
   if (entity === 'itinerary_items' && createPatch.kind === 'transport') {
-    await restoreDetailCopy(tx, entityId, newId, now);
+    await restoreDetailCopy(tx, 'transport', entityId, newId, now);
+  }
+  if (entity === 'itinerary_items' && createPatch.kind === 'meal') {
+    await restoreDetailCopy(tx, 'meal_details', entityId, newId, now);
   }
 }
 
-/** The restored transport item keeps its detail: a copy under the new item id, queued after the item. */
+const NOTE_TARGETS = [
+  ['day_id', 'trip_days'],
+  ['item_id', 'itinerary_items'],
+  ['stay_id', 'stays'],
+] as const;
+
+/**
+ * A restored note copy must stay visible: if its day/item/stay is gone locally (deleted on the
+ * other device) it would be hidden by the live-parent join and tombstoned by the server, losing
+ * the text the user chose to keep. It is re-targeted to the trip instead.
+ */
+async function retargetOrphanedNote(tx: SQLiteDatabase, createPatch: Row): Promise<void> {
+  for (const [column, table] of NOTE_TARGETS) {
+    const targetId = createPatch[column];
+    if (typeof targetId !== 'string') continue;
+    // Table names come from the fixed list above, never from input.
+    const live = await tx.getFirstAsync<{ id: string }>(
+      `SELECT id FROM ${table} WHERE id = ? AND deleted_at IS NULL`,
+      targetId,
+    );
+    if (live === null) {
+      createPatch[column] = null;
+    }
+  }
+}
+
+/** The restored transport/meal item keeps its detail: a copy under the new item id, queued after the item. */
 async function restoreDetailCopy(
   tx: SQLiteDatabase,
+  detailEntity: 'transport' | 'meal_details',
   oldId: string,
   newId: string,
   now: string,
 ): Promise<void> {
-  const detail = await readRow(tx, 'transport', oldId);
+  const detail = await readRow(tx, detailEntity, oldId);
   if (detail === null) {
     return;
   }
@@ -301,22 +354,22 @@ async function restoreDetailCopy(
   // merge keeps pairs whole) and closes those conflicts: nothing is left that could only be
   // answered with "theirs".
   const mine: Row = {};
-  for (const conflict of await getConflictsForEntity(tx, 'transport', oldId)) {
+  for (const conflict of await getConflictsForEntity(tx, detailEntity, oldId)) {
     if (conflict.conflict_type === 'field' && conflict.field_name !== null) {
       mine[conflict.field_name] = parseConflictValue(conflict.my_value);
     }
   }
   const source: Row = { ...detail, ...mine };
   const createPatch: Row = {};
-  for (const field of CREATE_FIELDS.transport) {
+  for (const field of CREATE_FIELDS[detailEntity]) {
     createPatch[field] = source[field] ?? null;
   }
-  await removeConflictsForEntity(tx, 'transport', oldId);
-  const checked = getSyncEntityMeta('transport').createSchema.safeParse(createPatch);
+  await removeConflictsForEntity(tx, detailEntity, oldId);
+  const checked = getSyncEntityMeta(detailEntity).createSchema.safeParse(createPatch);
   if (!checked.success) {
     throw new Error('Kayıt geri yüklenemedi.');
   }
-  await upsertWireRow(tx, 'transport', {
+  await upsertWireRow(tx, detailEntity, {
     ...createPatch,
     id: newId,
     version: 0,
@@ -325,7 +378,7 @@ async function restoreDetailCopy(
     updated_at: now,
     deleted_at: null,
   });
-  await queue(tx, 'transport', newId, 'create', asRecord(checked.data), 0, {}, now);
+  await queue(tx, detailEntity, newId, 'create', asRecord(checked.data), 0, {}, now);
 }
 
 /**

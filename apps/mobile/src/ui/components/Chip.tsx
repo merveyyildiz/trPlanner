@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
-import { kindColorKey, useTheme, withOpacity, type ItemKind } from '../theme';
+import { kindColorKey, kindIconColorKey, useTheme, withOpacity, type ItemKind } from '../theme';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 
@@ -49,6 +49,8 @@ export function kindIcon(kind: ItemKind): LucideIcon {
 export function Chip({ label, kind, icon, selected = false, onPress }: ChipProps) {
   const theme = useTheme();
   const tint = kind !== undefined ? theme.color[kindColorKey(kind)] : theme.color.textMuted;
+  const iconColor =
+    kind !== undefined ? theme.color[kindIconColorKey(kind)] : theme.color.textMuted;
   const Icon = icon ?? (kind !== undefined ? kindIcon(kind) : undefined);
 
   const containerStyle = [
@@ -67,7 +69,7 @@ export function Chip({ label, kind, icon, selected = false, onPress }: ChipProps
   // Label stays neutral text colour for contrast; kind is conveyed by icon, tint and label.
   const content = (
     <>
-      {Icon !== undefined ? <Icon size={ICON_SIZE} color={tint} strokeWidth={2} /> : null}
+      {Icon !== undefined ? <Icon size={ICON_SIZE} color={iconColor} strokeWidth={2} /> : null}
       <Text variant="labelMedium">{label}</Text>
     </>
   );

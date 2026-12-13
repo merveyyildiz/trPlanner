@@ -184,6 +184,17 @@ describe('updateItem', () => {
     });
   });
 
+  it('stores and sends the booking link with the scheme lower-cased, as the server stores it', async () => {
+    const a = await add('A');
+    await markAllSynced();
+
+    await updateItem(db, a, { bookingUrl: 'HTTP://Example.com/R/1' });
+
+    expect((await getItemById(db, a))?.booking_url).toBe('http://Example.com/R/1');
+    const patch = JSON.parse((await getOutboxEntries(db))[0]?.patch ?? '{}');
+    expect(patch).toEqual({ booking_url: 'http://Example.com/R/1' });
+  });
+
   it('rejects an end before the start and a half cost pair', async () => {
     const a = await add('A', { startLocal: '2026-05-01T09:00' });
     await expect(updateItem(db, a, { endLocal: '2026-05-01T08:00' })).rejects.toBeInstanceOf(

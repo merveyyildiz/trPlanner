@@ -20,6 +20,8 @@ export type SemanticColors = {
   outline: string;
   teal: string;
   kindMeal: string;
+  // Darker meal orange for icons and text: `kindMeal` is ~2.6:1 on white, below 3:1 for icons.
+  kindMealStrong: string;
   kindTransport: string;
   kindStayEvent: string;
   kindPlace: string;
@@ -27,9 +29,11 @@ export type SemanticColors = {
   kindNote: string;
 };
 
-// Kind colours are identical in both themes so a record looks the same everywhere.
+// Kind colours are identical in both themes so a record looks the same everywhere (only the meal
+// glyph colour has a lighter dark-theme value, for contrast).
 const kindColors = {
   kindMeal: '#E8843A',
+  kindMealStrong: '#B85F1C',
   kindTransport: '#4A7CC4',
   kindStayEvent: '#8B6CC4',
   kindPlace: '#4AAF7C',
@@ -75,6 +79,8 @@ export const darkColors: SemanticColors = {
   outline: '#A08C88',
   teal: '#54DCBA',
   ...kindColors,
+  // The light-theme meal orange is ~2.5:1 on the dark surfaces; this lighter one clears 3:1.
+  kindMealStrong: '#F0A060',
 };
 
 // Tints for kind chips and banners. Expects a 6-digit hex token and an opacity in 0..1.
@@ -104,6 +110,11 @@ export function kindColorKey(kind: ItemKind): keyof SemanticColors {
       return unreachable;
     }
   }
+}
+
+/** Colour for a kind's icon or text: tints use `kindColorKey`, glyphs use this (meal is darker). */
+export function kindIconColorKey(kind: ItemKind): keyof SemanticColors {
+  return kind === 'meal' ? 'kindMealStrong' : kindColorKey(kind);
 }
 
 export const itemKinds: readonly ItemKind[] = [

@@ -1,9 +1,24 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
-import { ArrowUpDown, Clock, MapPin } from 'lucide-react-native';
+import { ArrowUpDown, Clock, Globe, MapPin } from 'lucide-react-native';
 
-import { PressableScale, Text, kindColorKey, kindIcon, useTheme, withOpacity } from '@/ui';
+import {
+  PressableScale,
+  Text,
+  kindColorKey,
+  kindIcon,
+  kindIconColorKey,
+  useTheme,
+  withOpacity,
+} from '@/ui';
 
+import {
+  MEAL_BADGE_LABEL,
+  mealTypeIcon,
+  partySizeLabel,
+  websiteHost,
+} from '@/features/meals/meal-format';
+import type { MealDetail } from '@/features/meals/types';
 import { TransportCardBody } from '@/features/transport/components/TransportCardBody';
 import type { TransportRowModel } from '@/features/transport/transport-model';
 
@@ -46,6 +61,8 @@ export type TimelineRowProps = {
    * both times in their own zones. A transport item without detail renders as a generic row.
    */
   transport?: TransportRowModel | null;
+  /** The meal detail of a `meal` item; a meal without one renders as a generic row. */
+  meal?: MealDetail | null;
 };
 
 const TIME_COLUMN = 54;
@@ -61,13 +78,27 @@ function TimelineRowBase({
   onLongPress,
   onAction,
   transport = null,
+  meal = null,
 }: TimelineRowProps) {
   const theme = useTheme();
   const timed = view.timeLabel !== null;
   const isNote = item.kind === 'note';
   const isTransport = transport !== null;
-  const KindIcon = kindIcon(item.kind);
+  const mealIcon = item.kind === 'meal' && meal !== null ? mealTypeIcon(meal.meal_type) : null;
+  const KindIcon = mealIcon ?? kindIcon(item.kind);
   const kindTint = theme.color[kindColorKey(item.kind)];
+  const kindIconColor = theme.color[kindIconColorKey(item.kind)];
+  const badgeLabel =
+    item.kind === 'meal' && meal?.meal_type != null
+      ? MEAL_BADGE_LABEL[meal.meal_type]
+      : KIND_LABEL[item.kind];
+  const partySize = item.kind === 'meal' ? (meal?.party_size ?? null) : null;
+  const website = item.kind === 'meal' ? (meal?.website ?? null) : null;
+  const mealRef =
+    item.kind === 'meal' && item.booking_ref !== null && item.booking_ref !== ''
+      ? item.booking_ref
+      : null;
+  const bookingRef = transport?.bookingRef ?? mealRef;
   const startLabel = transport === null ? view.timeLabel : transport.departTime;
   const endLabel =
     transport === null
@@ -87,7 +118,7 @@ function TimelineRowBase({
     // A transport needs its dates: it changes day by editing its departure, never by a bare move.
     if (action === 'moveToIdeas') return mode === 'day' && !isTransport;
     if (action === 'moveToDay') return !isTransport;
-    if (action === 'copyRef') return transport?.bookingRef != null;
+    if (action === 'copyRef') return bookingRef !== null;
     return true;
   });
   const actions = [
@@ -106,6 +137,17 @@ function TimelineRowBase({
       onAction?.(name, item);
     }
   };
+
+  const mealSpoken =
+    item.kind === 'meal'
+      ? [
+          meal?.meal_type != null ? MEAL_BADGE_LABEL[meal.meal_type] : null,
+          partySize === null ? null : partySizeLabel(partySize),
+        ].filter((part): part is string => part !== null)
+      : [];
+  const baseLabel =
+    transport === null ? rowAccessibilityLabel(item, view) : transport.accessibilityLabel;
+  const rowLabel = mealSpoken.length === 0 ? baseLabel : `${baseLabel}, ${mealSpoken.join(', ')}`;
 
   const cost =
     item.cost_minor !== null && item.cost_currency !== null
@@ -187,9 +229,7 @@ function TimelineRowBase({
           <PressableScale
             accessible
             accessibilityRole="button"
-            accessibilityLabel={
-              transport === null ? rowAccessibilityLabel(item, view) : transport.accessibilityLabel
-            }
+            accessibilityLabel={rowLabel}
             accessibilityHint="Ayrıntılar için iki kez dokun. Taşıma seçenekleri eylemler menüsünde."
             accessibilityActions={actions}
             onAccessibilityAction={onAccessibilityAction}
@@ -239,8 +279,8 @@ function TimelineRowBase({
                       },
                     ]}
                   >
-                    <KindIcon size={14} color={kindTint} />
-                    <Text variant="labelMedium">{KIND_LABEL[item.kind]}</Text>
+                    <KindIcon size={14} color={kindIconColor} />
+                    <Text variant="labelMedium">{badgeLabel}</Text>
                   </View>
                   {cost !== null ? (
                     <Text variant="labelMedium" style={{ color: theme.color.teal }}>
@@ -270,6 +310,24 @@ function TimelineRowBase({
                     <Text variant="bodySmall" tone="textMuted" style={styles.flexText}>
                       {item.location_text}
                     </Text>
+                  </View>
+                ) : null}
+
+                {partySize !== null || website !== null ? (
+                  <View style={[styles.footer, { marginTop: theme.space.sm, gap: theme.space.md }]}>
+                    {partySize !== null ? (
+                      <Text variant="labelMedium" tone="textMuted">
+                        {partySizeLabel(partySize)}
+                      </Text>
+                    ) : null}
+                    {website !== null ? (
+                      <View style={[styles.inline, { gap: theme.space.xs }]}>
+                        <Globe size={13} color={theme.color.teal} />
+                        <Text variant="labelMedium" tone="textMuted">
+                          {websiteHost(website)}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 ) : null}
 
@@ -313,12 +371,12 @@ function TimelineRowBase({
             )}
           </PressableScale>
 
-          {transport !== null && transport.bookingRef !== null ? (
+          {bookingRef !== null ? (
             <View style={styles.bookingRow}>
               <Text variant="labelMedium" tone="textMuted" style={styles.flexText}>
-                Rezervasyon {transport.bookingRef}
+                Rezervasyon {bookingRef}
               </Text>
-              <CopyRefButton value={transport.bookingRef} />
+              <CopyRefButton value={bookingRef} />
             </View>
           ) : null}
 

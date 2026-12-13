@@ -9,11 +9,18 @@ export type ErrorStateProps = {
   message: string;
   onRetry?: () => void;
   title?: string;
+  /** Retry button text; English by default (the shared default), screens pass Turkish. */
+  retryLabel?: string;
 };
 
 const ICON_SIZE = 40;
 
-export function ErrorState({ message, onRetry, title = 'That did not work' }: ErrorStateProps) {
+export function ErrorState({
+  message,
+  onRetry,
+  title = 'That did not work',
+  retryLabel = 'Try again',
+}: ErrorStateProps) {
   const theme = useTheme();
   return (
     <View
@@ -29,7 +36,7 @@ export function ErrorState({ message, onRetry, title = 'That did not work' }: Er
       </Text>
       {onRetry !== undefined ? (
         <View style={{ marginTop: theme.space.sm }}>
-          <Button label="Try again" variant="secondary" onPress={onRetry} />
+          <Button label={retryLabel} variant="secondary" onPress={onRetry} />
         </View>
       ) : null}
     </View>

@@ -1,11 +1,16 @@
 import {
+  MEAL_PARTY_SIZE_MAX,
   fromMinorUnits,
   itemCostIssue,
   itemTimingIssue,
   toMinorUnits,
   type IsoDate,
+  type MealType,
 } from '@trplanner/shared';
 import { addDays } from '@trplanner/shared/time';
+
+import type { MealDetail } from '@/features/meals/types';
+import type { MealDetailInput } from '@/features/meals/operations';
 
 import { dateOf, timeOf } from './item-format';
 import type { UpdateItemInput } from './operations';
@@ -29,11 +34,24 @@ export interface ItemFormValues {
   costCurrency: string;
   bookingRef: string;
   bookingUrl: string;
+  // Meal detail (only used while kind is `meal`). partySize '' = not specified.
+  mealType: MealType | null;
+  partySize: string;
+  website: string;
 }
 
 export type FormErrors = Partial<
   Record<
-    'title' | 'start' | 'end' | 'duration' | 'cost' | 'currency' | 'bookingUrl' | 'form',
+    | 'title'
+    | 'start'
+    | 'end'
+    | 'duration'
+    | 'cost'
+    | 'currency'
+    | 'bookingUrl'
+    | 'website'
+    | 'partySize'
+    | 'form',
     string
   >
 >;
@@ -54,6 +72,7 @@ export const FORM_MESSAGES = {
   url: 'Geçerli bir bağlantı gir (https://…)',
   timing: 'Saat bilgisi tutarsız',
   cost: 'Tutar ve para birimi birlikte girilmeli',
+  partySize: `Kişi sayısı 1–${MEAL_PARTY_SIZE_MAX} arasında olmalı`,
 } as const;
 
 const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -74,10 +93,17 @@ export function emptyFormValues(defaultCurrency: string): ItemFormValues {
     costCurrency: defaultCurrency,
     bookingRef: '',
     bookingUrl: '',
+    mealType: null,
+    partySize: '',
+    website: '',
   };
 }
 
-export function valuesFromItem(item: ItineraryItem, defaultCurrency: string): ItemFormValues {
+export function valuesFromItem(
+  item: ItineraryItem,
+  defaultCurrency: string,
+  meal: MealDetail | null = null,
+): ItemFormValues {
   return {
     kind: item.kind,
     title: item.title,
@@ -94,6 +120,9 @@ export function valuesFromItem(item: ItineraryItem, defaultCurrency: string): It
     costCurrency: item.cost_currency ?? defaultCurrency,
     bookingRef: item.booking_ref ?? '',
     bookingUrl: item.booking_url ?? '',
+    mealType: meal?.meal_type ?? null,
+    partySize: meal?.party_size == null ? '' : String(meal.party_size),
+    website: meal?.website ?? '',
   };
 }
 
@@ -110,6 +139,8 @@ export function isDirty(a: ItemFormValues, b: ItemFormValues): boolean {
 export interface ValidationResult {
   errors: FormErrors;
   input: UpdateItemInput | null;
+  /** The meal detail fields; set only when the kind is `meal` (and the input is valid). */
+  meal: MealDetailInput | null;
 }
 
 const emptyToNull = (text: string): string | null => (text.trim() === '' ? null : text.trim());
@@ -185,6 +216,25 @@ export function validateItemForm(values: ItemFormValues, ctx: FormContext): Vali
     errors.bookingUrl = FORM_MESSAGES.url;
   }
 
+  const isMeal = values.kind === 'meal';
+  let partySize: number | null = null;
+  let website: string | null = null;
+  if (isMeal) {
+    const sizeText = values.partySize.trim();
+    if (sizeText !== '') {
+      const parsed = Number(sizeText);
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= MEAL_PARTY_SIZE_MAX) {
+        partySize = parsed;
+      } else {
+        errors.partySize = FORM_MESSAGES.partySize;
+      }
+    }
+    website = emptyToNull(values.website);
+    if (website !== null && !HTTP_URL.test(website)) {
+      errors.website = FORM_MESSAGES.url;
+    }
+  }
+
   if (Object.keys(errors).length === 0) {
     // Last line of defence: the same shared invariants the outbox and the server enforce.
     const timing = itemTimingIssue({
@@ -202,7 +252,7 @@ export function validateItemForm(values: ItemFormValues, ctx: FormContext): Vali
   }
 
   if (Object.keys(errors).length > 0) {
-    return { errors, input: null };
+    return { errors, input: null, meal: null };
   }
   return {
     errors,
@@ -219,6 +269,7 @@ export function validateItemForm(values: ItemFormValues, ctx: FormContext): Vali
       bookingRef: isNote ? null : emptyToNull(values.bookingRef),
       bookingUrl,
     },
+    meal: isMeal ? { mealType: values.mealType, partySize, website } : null,
   };
 }
 

@@ -4,6 +4,7 @@ import { StayCreatePatch, StayUpdatePatch, stayCostIssue, stayDatesIssue } from 
 
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
+import { dropQueuedNoteWrites } from '@/features/notes/cascade';
 import {
   diffFields,
   enqueue,
@@ -204,6 +205,11 @@ export async function deleteStay(db: SQLiteDatabase, id: string): Promise<void> 
     const stay = await getStayById(tx, id);
     if (stay === null) {
       return false;
+    }
+    // Its notes are hidden by their live-parent join and tombstoned by the server's cascade; only
+    // never-sent ones are dropped here (notes/cascade.ts).
+    if (stay.version === 0) {
+      await dropQueuedNoteWrites(tx, { stayId: id }, now);
     }
     await softDeleteStay(tx, id, now);
     await enqueue(tx, {
