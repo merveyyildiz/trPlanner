@@ -22,6 +22,8 @@ description: trPlanner's travel domain model — trips, trip days, destinations,
 | **Stay**           | Accommodation spanning check-in → check-out.                                                                                                                             |
 | **Note**           | Free text attached to a trip, day, item, place, transport or stay.                                                                                                       |
 | **Reminder**       | A request to be notified a fixed offset before an event time.                                                                                                              |
+| **Expense**        | Money actually spent on the trip, in one currency, optionally linked to an item or stay.                                                                                  |
+| **Expense budget** | A spending limit for one category in one currency within a trip.                                                                                                         |
 
 ## Entities and relationships
 
@@ -33,7 +35,9 @@ User 1─* Trip 1─* Destination
           │ 1─* Stay      ─* ItineraryItem (check-in / check-out rows, kind=stay_event)
           │ 1─* Note      → target: trip | day | item | place | transport | stay
           │ 1─* Reminder  → target: item (incl. transport) | stay (check-in / check-out)
-          └ (future) 1─* Expense, 1─* Document
+          │ 1─* Expense   → optional link: item (incl. transport) | stay
+          │ 1─* ExpenseBudget (per category + currency)
+          └ (future) 1─* Document
 ```
 
 Every row carries `user_id` and (below Trip) `trip_id`, so ownership and sync scope are one indexed
@@ -131,11 +135,34 @@ no absolute time), `enabled`. Max 5 live reminders per target (device rule only)
 delete tombstones its reminders; removing a day does not. Fire instant is computed on device; see
 `notifications-reminders`.
 
+### Expense
+
+ADR 0023: `trip_id`, optional `item_id` **or** `stay_id` (at most one; transport is an item; no
+`day_id`), `category` (`accommodation` \| `transport` \| `food` \| `activities` \| `shopping` \|
+`fees` \| `other`), `amount_minor` (integer 1..10^13, required), `currency` (ISO 4217, required),
+`spent_on` (`date`, optional), `title` (1-200, optional), `note` (1-2000 plain text, optional).
+The link is mutable; `trip_id` is not. Item/stay `cost_minor` is a planned cost and is not counted.
+
+- **Currencies are never merged or converted:** all totals (trip, per day by `spent_on`, per
+  category) are per currency. No home currency, no rates, no FX API.
+- Item/stay/trip delete tombstones its expenses (server cascade, device live-parent join; the
+  delete dialog shows count + per-currency sum). Removing a day does nothing. A link to an
+  already-deleted target is dropped and the expense kept live. "Restore with my edits" for a
+  remotely deleted item/stay re-creates its hidden linked expenses under the restored id.
+
+### Expense budget
+
+ADR 0023: `expense_budgets` row per (`trip_id`, `category`, `currency`) with `amount_minor`
+(1..10^13). Category and currency are immutable (change = delete + create); only the amount is
+updatable. Compared only with expenses of the same trip, category and currency. No overall trip
+budget. No server UNIQUE: duplicates from offline devices are shown with a warning and the live row
+with the smallest id is effective. Trip delete tombstones budgets.
+
+Money input (ADR 0023 Part 7): `toMinorUnits` accepts thousands separators per currency digits and
+rejects excess decimals instead of rounding.
+
 ### Future (not MVP) — keep the model open for
 
-- **Expense:** `trip_id`, optional `day_id`/`item_id`, `category`, `amount_minor`, `currency`,
-  `spent_on` (date), `note`. Trip `budget_minor` + `budget_currency`. Currency conversion = user
-  entered rate, no live FX API unless an ADR approves one.
 - **Document:** `trip_id`, optional target, `kind` (`ticket`, `booking`, `insurance`, `other`),
   file stored in object storage, cached on device for offline. Requires a file-sync ADR.
 
