@@ -487,6 +487,52 @@ export const notes = pgTable(
   ],
 );
 
+// ADR 0021. A reminder is an offset from one timed event: exactly one of item_id / stay_id, with an
+// anchor naming which time of the target. Soft deletes do not cascade through FKs, so the services
+// tombstone reminders explicitly. No UNIQUE on (target, anchor, offset): two offline devices may add
+// the same preset and a unique violation would be a permanently rejected push.
+export const reminders = pgTable(
+  'reminders',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id),
+    itemId: uuid('item_id').references(() => itineraryItems.id),
+    stayId: uuid('stay_id').references(() => stays.id),
+    anchor: text('anchor').notNull(),
+    offsetMinutes: integer('offset_minutes').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    serverSeq: bigint('server_seq', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('reminders_user_id_idx').on(t.userId),
+    index('reminders_trip_id_idx').on(t.tripId),
+    index('reminders_item_id_idx').on(t.itemId),
+    index('reminders_stay_id_idx').on(t.stayId),
+    index('reminders_user_id_server_seq_idx').on(t.userId, t.serverSeq),
+    index('reminders_deleted_at_idx')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} IS NOT NULL`),
+    index('reminders_trip_id_live_idx')
+      .on(t.tripId)
+      .where(sql`${t.deletedAt} IS NULL`),
+    check('reminders_single_target_check', sql`num_nonnulls(${t.itemId}, ${t.stayId}) = 1`),
+    check(
+      'reminders_anchor_check',
+      sql`(${t.itemId} IS NOT NULL AND ${t.anchor} = 'start') OR (${t.stayId} IS NOT NULL AND ${t.anchor} IN ('check_in', 'check_out'))`,
+    ),
+    check('reminders_offset_check', sql`${t.offsetMinutes} BETWEEN 0 AND 10080`),
+  ],
+);
+
 // Idempotency ledger for POST /v1/sync/push: replaying a mutation_id returns the stored result.
 export const processedMutations = pgTable(
   'processed_mutations',
@@ -521,6 +567,7 @@ export type TransportRow = typeof transport.$inferSelect;
 export type StayRow = typeof stays.$inferSelect;
 export type MealDetailsRow = typeof mealDetails.$inferSelect;
 export type NoteRow = typeof notes.$inferSelect;
+export type ReminderRow = typeof reminders.$inferSelect;
 export type ProcessedMutationRow = typeof processedMutations.$inferSelect;
 export type RefreshTokenRow = typeof refreshTokens.$inferSelect;
 export type PasswordResetRow = typeof passwordResets.$inferSelect;

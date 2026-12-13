@@ -9,6 +9,7 @@ import type { Db } from '../../db/types.js';
 import { itineraryItemApplier } from '../itinerary/apply.js';
 import { mealDetailsApplier } from '../meals/apply.js';
 import { noteApplier } from '../notes/apply.js';
+import { reminderApplier } from '../reminders/apply.js';
 import { stayApplier } from '../stays/apply.js';
 import { transportApplier } from '../transport/apply.js';
 import { destinationApplier, tripApplier, tripDayApplier } from '../trips/apply.js';
@@ -24,6 +25,7 @@ export const ENTITY_APPLIERS: Record<SyncEntity, EntityApplier> = {
   transport: transportApplier,
   meal_details: mealDetailsApplier,
   notes: noteApplier,
+  reminders: reminderApplier,
 };
 
 export async function applyMutation(

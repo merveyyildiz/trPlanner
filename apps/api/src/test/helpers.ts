@@ -10,6 +10,7 @@ import {
   notes,
   passwordResets,
   processedMutations,
+  reminders,
   refreshTokens,
   stays,
   transport,
@@ -32,11 +33,12 @@ export async function assertConnectedToTestDb(): Promise<void> {
   assertTestDatabaseName(name);
 }
 
-// Children before parents: notes/meal_details/transport/itinerary_items/stays/trip_days/destinations reference their parents with no ON DELETE CASCADE.
+// Children before parents: reminders/notes/meal_details/transport/itinerary_items/stays/trip_days/destinations reference their parents with no ON DELETE CASCADE.
 export async function cleanDb(): Promise<void> {
   const db = getDb();
   await assertConnectedToTestDb();
   await db.delete(processedMutations);
+  await db.delete(reminders);
   await db.delete(notes);
   await db.delete(mealDetails);
   await db.delete(transport);
@@ -215,5 +217,18 @@ export function createNote(
     entity: 'notes',
     entityId,
     patch: { trip_id: tripId, body: 'Bring the printed voucher', ...patch },
+  });
+}
+
+// A reminder; pass exactly one of item_id / stay_id and the matching anchor.
+export function createReminder(
+  tripId: string,
+  entityId = uuidv7(),
+  patch: Record<string, unknown> = {},
+): Mutation {
+  return makeMutation({
+    entity: 'reminders',
+    entityId,
+    patch: { trip_id: tripId, anchor: 'start', offset_minutes: 180, ...patch },
   });
 }

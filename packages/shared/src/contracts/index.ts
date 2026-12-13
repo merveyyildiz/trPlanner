@@ -3,6 +3,7 @@ export * from './errors.js';
 export * from './itinerary-items.js';
 export * from './meals.js';
 export * from './notes.js';
+export * from './reminders.js';
 export * from './stays.js';
 export * from './sync.js';
 export * from './transport.js';

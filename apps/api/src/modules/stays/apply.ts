@@ -1,6 +1,7 @@
 import { StayCreatePatch, StayUpdatePatch, stayCostIssue, stayDatesIssue } from '@trplanner/shared';
 import type { StayRow } from '../../db/schema.js';
 import { tombstoneNotesOfStay } from '../notes/apply.js';
+import { tombstoneRemindersOfStay } from '../reminders/apply.js';
 import { findTrip } from '../trips/lookup.js';
 import {
   baseWire,
@@ -119,7 +120,10 @@ const staySpec: EntitySpec<StayRow, StayCreatePatch, StayUpdatePatch> = {
       { deletedAt },
       serverSeq,
     );
-    if (row) await tombstoneNotesOfStay(ctx, current.id, deletedAt);
+    if (row) {
+      await tombstoneNotesOfStay(ctx, current.id, deletedAt);
+      await tombstoneRemindersOfStay(ctx, current.id, deletedAt);
+    }
     return row;
   },
 };

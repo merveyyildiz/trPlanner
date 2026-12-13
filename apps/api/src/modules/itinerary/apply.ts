@@ -7,6 +7,7 @@ import {
 import type { ItineraryItemRow } from '../../db/schema.js';
 import { tombstoneMealDetailsOfItem } from '../meals/apply.js';
 import { tombstoneNotesOfItem } from '../notes/apply.js';
+import { tombstoneRemindersOfItem } from '../reminders/apply.js';
 import { tombstoneTransportOfItem } from '../transport/apply.js';
 import { findDay, findTrip } from '../trips/lookup.js';
 import {
@@ -159,6 +160,7 @@ const itemSpec: EntitySpec<ItineraryItemRow, ItineraryItemCreatePatch, Itinerary
       await tombstoneTransportOfItem(ctx, current.id, deletedAt);
       await tombstoneMealDetailsOfItem(ctx, current.id, deletedAt);
       await tombstoneNotesOfItem(ctx, current.id, deletedAt);
+      await tombstoneRemindersOfItem(ctx, current.id, deletedAt);
     }
     return row;
   },

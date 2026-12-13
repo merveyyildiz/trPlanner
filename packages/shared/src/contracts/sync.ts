@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ItineraryItemCreatePatch, ItineraryItemUpdatePatch } from './itinerary-items.js';
 import { MealDetailsCreatePatch, MealDetailsUpdatePatch } from './meals.js';
 import { NoteCreatePatch, NoteUpdatePatch } from './notes.js';
+import { ReminderCreatePatch, ReminderUpdatePatch } from './reminders.js';
 import { StayCreatePatch, StayUpdatePatch } from './stays.js';
 import { TransportCreatePatch, TransportUpdatePatch } from './transport.js';
 import {
@@ -90,6 +91,14 @@ export const SYNC_ENTITY_REGISTRY = {
     createSchema: NoteCreatePatch,
     updateSchema: NoteUpdatePatch,
   },
+  // Exactly one of item/stay is set; the trip is always set (ADR 0021).
+  reminders: {
+    entity: 'reminders',
+    tableName: 'reminders',
+    parents: ['trips', 'itinerary_items', 'stays'],
+    createSchema: ReminderCreatePatch,
+    updateSchema: ReminderUpdatePatch,
+  },
 } as const satisfies Record<string, SyncEntityMeta>;
 
 export type SyncEntity = keyof typeof SYNC_ENTITY_REGISTRY;
@@ -104,7 +113,7 @@ export function getSyncEntityMeta(entity: SyncEntity): SyncEntityMeta {
 
 /**
  * Entities ordered so every parent precedes its children: trips, destinations, stays, trip_days,
- * itinerary_items, transport, meal_details, notes (depth-first over `parents`, in registry key order).
+ * itinerary_items, transport, meal_details, notes, reminders (depth-first over `parents`, in registry key order).
  */
 export const SYNC_ENTITIES_PUSH_ORDER: readonly SyncEntity[] = (() => {
   const ordered: SyncEntity[] = [];
