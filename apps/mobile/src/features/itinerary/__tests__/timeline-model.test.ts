@@ -223,7 +223,7 @@ describe('validateItemForm', () => {
     ).toBe(FORM_MESSAGES.currency);
     expect(
       validateItemForm(base({ costAmount: 'abc', costCurrency: 'EUR' }), context).errors.cost,
-    ).toBe(FORM_MESSAGES.amount);
+    ).toBe('Sadece rakam, nokta ve virgül yaz.');
     expect(
       validateItemForm(base({ costAmount: '45,50', costCurrency: 'EUR' }), context).input,
     ).toMatchObject({ costMinor: 4550, costCurrency: 'EUR' });

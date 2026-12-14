@@ -5,6 +5,7 @@ import { CopyRefButton } from '@/features/itinerary/components/CopyRefButton';
 import { formatMoney } from '@/features/itinerary/item-format';
 import type { ItineraryItem } from '@/features/itinerary/types';
 import { NotesSection } from '@/features/notes/components/NotesSection';
+import { ExpensesSection } from '@/features/expenses/components/ExpensesSection';
 import { RemindersSection } from '@/features/reminders/components/RemindersSection';
 import { Button, Sheet, Text, useTheme, withOpacity } from '@/ui';
 
@@ -259,6 +260,13 @@ export function TransportDetailSheet({
             subject={{ type: 'item', item, transportMode: model.mode }}
             contextLabel={`${MODE_LABEL[model.mode]} ${model.route}`}
             onAddTime={() => onAddTime(item)}
+          />
+
+          <ExpensesSection
+            tripId={item.trip_id}
+            target={{ kind: 'item', itemId: item.id }}
+            contextLabel={model.route}
+            onNavigate={onClose}
           />
 
           <NotesSection target={{ kind: 'item', itemId: item.id }} contextLabel={model.route} />

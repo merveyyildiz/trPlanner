@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { SearchX } from 'lucide-react-native';
 
 import { useDb } from '@/features/data/DatabaseProvider';
+import { tripExpenseCountsPhrase } from '@/features/expenses/expense-model';
+import { useTripExpenseCounts } from '@/features/expenses/use-expenses';
 import { NotesSection } from '@/features/notes/components/NotesSection';
 import { StayFormModal } from '@/features/stays/components/StayFormModal';
 import { createStay } from '@/features/stays/operations';
@@ -58,6 +60,7 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
   const db = useDb();
   const toast = useToast();
   const { trip, destinations, days, loading, error, refresh } = useTripDetail(tripId);
+  const { counts: expenseCounts } = useTripExpenseCounts(tripId);
   const data = useOverviewData(tripId);
   const now = useNow();
   const [form, setForm] = useState<FormState>(null);
@@ -283,7 +286,9 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
           title="Seyahat silinsin mi?"
         >
           <Text variant="bodyMedium" tone="textMuted">
-            {`"${trip.name}" ve içindeki tüm günler, destinasyonlar, ulaşım, konaklama ve notlar silinecek.`}
+            {expenseCounts.expenses + expenseCounts.budgets > 0
+              ? `"${trip.name}" ve içindeki tüm günler, destinasyonlar, ulaşım, konaklama, notlar, ${tripExpenseCountsPhrase(expenseCounts)} silinecek.`
+              : `"${trip.name}" ve içindeki tüm günler, destinasyonlar, ulaşım, konaklama ve notlar silinecek.`}
           </Text>
           {deleteError !== null ? <Banner variant="error" message={deleteError} /> : null}
           <Button label="Evet, sil" onPress={() => void confirmDelete()} loading={deleting} />

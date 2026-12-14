@@ -16,6 +16,8 @@ import {
 import { useTripMealDetails } from '@/features/meals/use-meal';
 import { DayNotesStrip } from '@/features/notes/components/DayNotesStrip';
 import { dayContextLabel } from '@/features/notes/note-format';
+import { itemDeleteMessage, stayDeleteMessage } from '@/features/expenses/expense-model';
+import { useLinkedExpenseSummaryFor } from '@/features/expenses/use-expenses';
 import { useNoteCount } from '@/features/notes/use-note-count';
 import { useReminderUi } from '@/features/reminders/components/ReminderUiProvider';
 import { useReminderPlatform } from '@/features/reminders/RemindersProvider';
@@ -221,6 +223,13 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
     deleteFor === null ? null : { kind: 'item', itemId: deleteFor.id },
   );
   const deleteStayNotes = useNoteCount(
+    deleteStayFor === null ? null : { kind: 'stay', stayId: deleteStayFor.id },
+  );
+
+  const deleteItemExpenses = useLinkedExpenseSummaryFor(
+    deleteFor === null ? null : { kind: 'item', itemId: deleteFor.id },
+  );
+  const deleteStayExpenses = useLinkedExpenseSummaryFor(
     deleteStayFor === null ? null : { kind: 'stay', stayId: deleteStayFor.id },
   );
 
@@ -441,39 +450,53 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
     [db, form, tripId, toast, reminderUi],
   );
 
-  const confirmDelete = useCallback(async () => {
-    const item = deleteFor;
-    setDeleteFor(null);
-    if (item === null) {
-      return;
-    }
-    setSelectedId(null);
-    try {
-      if (item.kind === 'transport') {
-        await deleteTransport(db, item.id);
-      } else {
-        await deleteItem(db, item.id);
+  const confirmDelete = useCallback(
+    async (keepExpenses: boolean) => {
+      const item = deleteFor;
+      setDeleteFor(null);
+      if (item === null) {
+        return;
       }
-      toast.show({ message: 'Silindi' });
-    } catch {
-      toast.show({ message: 'Silinemedi. Tekrar dene.' });
-    }
-  }, [db, deleteFor, toast]);
+      setSelectedId(null);
+      try {
+        if (item.kind === 'transport') {
+          await deleteTransport(db, item.id, { keepExpenses });
+        } else {
+          await deleteItem(db, item.id, { keepExpenses });
+        }
+        toast.show({
+          message: keepExpenses
+            ? `Silindi. ${deleteItemExpenses.count} harcama korundu.`
+            : 'Silindi',
+        });
+      } catch {
+        toast.show({ message: 'Silinemedi. Tekrar dene.' });
+      }
+    },
+    [db, deleteFor, deleteItemExpenses.count, toast],
+  );
 
-  const confirmDeleteStay = useCallback(async () => {
-    const stay = deleteStayFor;
-    setDeleteStayFor(null);
-    if (stay === null) {
-      return;
-    }
-    setStayId(null);
-    try {
-      await deleteStay(db, stay.id);
-      toast.show({ message: 'Silindi' });
-    } catch {
-      toast.show({ message: 'Silinemedi. Tekrar dene.' });
-    }
-  }, [db, deleteStayFor, toast]);
+  const confirmDeleteStay = useCallback(
+    async (keepExpenses: boolean) => {
+      const stay = deleteStayFor;
+      setDeleteStayFor(null);
+      if (stay === null) {
+        return;
+      }
+      setStayId(null);
+      try {
+        await deleteStay(db, stay.id, { keepExpenses });
+        toast.show({
+          message: keepExpenses
+            ? `Silindi. ${deleteStayExpenses.count} harcama korundu.`
+            : 'Silindi',
+        });
+      } catch {
+        toast.show({ message: 'Silinemedi. Tekrar dene.' });
+      }
+    },
+    [db, deleteStayFor, deleteStayExpenses.count, toast],
+  );
 
   const openAdd = useCallback(() => {
     setKindPickerOpen(true);
@@ -797,11 +820,14 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
         message={
           deleteFor === null
             ? undefined
-            : `"${deleteFor.title}" bu cihazdan ve eşitlenince diğer cihazlardan kaldırılır.${deleteItemNotes > 0 ? ' Notları da silinir.' : ''}`
+            : itemDeleteMessage(deleteFor.title, deleteItemNotes, deleteItemExpenses)
         }
         onRequestClose={() => setDeleteFor(null)}
         actions={[
-          { label: 'Sil', tone: 'danger', onPress: () => void confirmDelete() },
+          { label: 'Sil', tone: 'danger', onPress: () => void confirmDelete(false) },
+          ...(deleteItemExpenses.count > 0
+            ? [{ label: 'Harcamaları koru ve sil', onPress: () => void confirmDelete(true) }]
+            : []),
           { label: 'Vazgeç', onPress: () => setDeleteFor(null) },
         ]}
       />
@@ -809,10 +835,13 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
       <Dialog
         visible={deleteStayFor !== null}
         title={deleteStayFor === null ? 'Silinsin mi?' : `${deleteStayFor.name} silinsin mi?`}
-        message={`Giriş ve çıkış kayıtları${deleteStayNotes > 0 ? ` ve ${deleteStayNotes} not` : ''} da silinir. Bu cihazdan ve eşitlenince diğer cihazlardan kaldırılır.`}
+        message={stayDeleteMessage(deleteStayNotes, deleteStayExpenses)}
         onRequestClose={() => setDeleteStayFor(null)}
         actions={[
-          { label: 'Sil', tone: 'danger', onPress: () => void confirmDeleteStay() },
+          { label: 'Sil', tone: 'danger', onPress: () => void confirmDeleteStay(false) },
+          ...(deleteStayExpenses.count > 0
+            ? [{ label: 'Harcamaları koru ve sil', onPress: () => void confirmDeleteStay(true) }]
+            : []),
           { label: 'Vazgeç', onPress: () => setDeleteStayFor(null) },
         ]}
       />

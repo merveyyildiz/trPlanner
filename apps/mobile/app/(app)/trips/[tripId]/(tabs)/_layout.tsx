@@ -1,6 +1,12 @@
 import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
-import { CalendarDays, LayoutDashboard, MapPin, type LucideIcon } from 'lucide-react-native';
+import {
+  CalendarDays,
+  LayoutDashboard,
+  MapPin,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react-native';
 
 import { useTheme } from '@/ui';
 
@@ -56,6 +62,14 @@ export default function TripTabsLayout() {
           title: 'Günler',
           tabBarAccessibilityLabel: 'Günler sekmesi',
           tabBarIcon: tabIcon(CalendarDays),
+        }}
+      />
+      <Tabs.Screen
+        name="expenses"
+        options={{
+          title: 'Harcamalar',
+          tabBarAccessibilityLabel: 'Harcamalar sekmesi',
+          tabBarIcon: tabIcon(Wallet),
         }}
       />
       <Tabs.Screen

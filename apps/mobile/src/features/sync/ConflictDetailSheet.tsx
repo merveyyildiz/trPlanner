@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/features/data/DatabaseProvider';
+import { linkedExpensesPhrase } from '@/features/expenses/expense-model';
+import { useRestorableExpenseSummaryFor } from '@/features/expenses/use-expenses';
 import { Banner, Button, PressableScale, Sheet, Text, useTheme } from '@/ui';
 
 import {
@@ -136,6 +138,17 @@ export function ConflictDetailSheet({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  const restoreTarget =
+    group === null
+      ? null
+      : group.entity === 'itinerary_items'
+        ? ({ kind: 'item', itemId: group.entityId } as const)
+        : group.entity === 'stays'
+          ? ({ kind: 'stay', stayId: group.entityId } as const)
+          : null;
+  const restorable = useRestorableExpenseSummaryFor(restoreTarget);
+  const restorablePhrase = linkedExpensesPhrase(restorable);
+
   const entity = group?.entity ?? null;
   const entityId = group?.entityId ?? null;
 
@@ -196,6 +209,11 @@ export function ConflictDetailSheet({
             Geri yüklersen kayıt, düzenlemelerinle birlikte yeni bir kopya olarak eklenir.
           </Text>
         ) : null}
+        {remoteDeleted && !detailOnly && restorablePhrase !== null ? (
+          <Text variant="bodyMedium" tone="textMuted">
+            {`${restorablePhrase.charAt(0).toUpperCase()}${restorablePhrase.slice(1)} da geri yüklenir.`}
+          </Text>
+        ) : null}
         <View style={{ gap: theme.space.sm }}>
           {detailOnly ? null : (
             <Button
@@ -212,6 +230,11 @@ export function ConflictDetailSheet({
             onPress={() => void submit({ [RECORD_RESOLUTION_KEY]: 'theirs' })}
           />
         </View>
+        {remoteDeleted && !detailOnly && restorable.count > 0 ? (
+          <Text variant="bodySmall" tone="textMuted">
+            {`Silmeyi kabul edersen bağlı ${restorable.count} harcama da silinmiş kalır.`}
+          </Text>
+        ) : null}
       </>
     );
   } else if (group !== null) {

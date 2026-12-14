@@ -130,9 +130,24 @@ describe('item / stay delete and visibility', () => {
     await deleteStay(w.db, w.stayId, { keepExpenses: true });
     const entries = await outbox();
     expect(entries.map((e) => `${e.entity}:${e.op}`)).toEqual(['expenses:update', 'stays:delete']);
+    const stayName = (await w.db.getFirstAsync<{ name: string }>('SELECT name FROM stays'))?.name;
+    // The untitled expense takes the stay's name so it stays readable once the link is gone.
+    expect(entries[0]?.patch).toEqual({ item_id: null, stay_id: null, title: stayName });
+    const [kept] = await getExpensesForTrip(w.db, w.tripId);
+    expect(kept).toMatchObject({ item_id: null, stay_id: null, title: stayName });
+  });
+
+  it('keep expenses: an expense that has its own title keeps it', async () => {
+    await createExpense(
+      w.db,
+      food({ title: 'Akşam yemeği', link: { kind: 'stay', stayId: w.stayId } }),
+    );
+    await markAllSynced(w.db);
+    await deleteStay(w.db, w.stayId, { keepExpenses: true });
+    const entries = await outbox();
     expect(entries[0]?.patch).toEqual({ item_id: null, stay_id: null });
     const [kept] = await getExpensesForTrip(w.db, w.tripId);
-    expect(kept).toMatchObject({ item_id: null, stay_id: null });
+    expect(kept?.title).toBe('Akşam yemeği');
   });
 
   it('never-synced parent: its queued expense writes are dropped and rows tombstoned', async () => {

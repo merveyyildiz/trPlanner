@@ -191,23 +191,31 @@ export async function deleteExpense(db: SQLiteDatabase, id: string): Promise<voi
 /**
  * "Keep the expenses and delete": unlinks every visible expense of the target (queued updates that
  * set both link columns to null) so a following item/stay delete in the SAME transaction does not
- * take them along. Updates are queued before the delete, so they reach the server first. The caller
+ * take them along. An expense without a title takes the record's title, so a kept "Uçuş TK1035"
+ * stays readable once the link is gone. Updates are queued before the delete, so they reach the server first. The caller
  * owns the transaction.
  */
 export async function unlinkExpensesOfTarget(
   tx: SQLiteDatabase,
   target: ExpenseTarget,
+  recordTitle: string,
   now: string,
 ): Promise<void> {
   for (const expense of await getExpensesForTarget(tx, target)) {
-    await upsertExpense(tx, { ...expense, item_id: null, stay_id: null, updated_at: now });
+    const title = expense.title ?? blankToNull(recordTitle);
+    const titleChanged = title !== expense.title;
+    await upsertExpense(tx, { ...expense, item_id: null, stay_id: null, title, updated_at: now });
     await enqueue(tx, {
       entity: 'expenses',
       entityId: expense.id,
       op: 'update',
-      patch: { item_id: null, stay_id: null },
+      patch: titleChanged
+        ? { item_id: null, stay_id: null, title }
+        : { item_id: null, stay_id: null },
       baseVersion: expense.version,
-      baseSnapshot: { item_id: expense.item_id, stay_id: expense.stay_id },
+      baseSnapshot: titleChanged
+        ? { item_id: expense.item_id, stay_id: expense.stay_id, title: expense.title }
+        : { item_id: expense.item_id, stay_id: expense.stay_id },
       now,
     });
   }

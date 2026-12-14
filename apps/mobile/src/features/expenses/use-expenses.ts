@@ -210,3 +210,33 @@ export function usePendingBudgetIds(): ReadonlySet<string> {
   const query = useDbQuery((db) => getPendingIds(db, 'expense_budgets'), []);
   return query.data ?? EMPTY_IDS;
 }
+
+/** Ids of expenses whose queued change hit an unresolved conflict (row line "Çakışma var"). */
+export function useConflictedExpenseIds(): ReadonlySet<string> {
+  const query = useDbQuery(async (db) => {
+    const rows = await db.getAllAsync<{ entity_id: string }>(
+      `SELECT DISTINCT entity_id FROM outbox WHERE entity = 'expenses' AND last_error = ?`,
+      CONFLICT_MARKER,
+    );
+    return new Set(rows.map((row) => row.entity_id));
+  }, []);
+  return query.data ?? EMPTY_IDS;
+}
+
+/** Like `useLinkedExpenseSummary`, for a delete dialog that has no target until it opens. */
+export function useLinkedExpenseSummaryFor(target: ExpenseTarget | null): LinkedExpenseSummary {
+  const query = useDbQuery(
+    async (db) => (target === null ? EMPTY_SUMMARY : getLinkedExpenseSummary(db, target)),
+    [expenseTargetKey(target)],
+  );
+  return query.data ?? EMPTY_SUMMARY;
+}
+
+/** Like `useRestorableExpenseSummary`, for a sheet whose group may not be an item or a stay. */
+export function useRestorableExpenseSummaryFor(target: ExpenseTarget | null): LinkedExpenseSummary {
+  const query = useDbQuery(
+    async (db) => (target === null ? EMPTY_SUMMARY : getRestorableExpenseSummary(db, target)),
+    [expenseTargetKey(target)],
+  );
+  return query.data ?? EMPTY_SUMMARY;
+}

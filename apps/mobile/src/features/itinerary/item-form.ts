@@ -3,11 +3,13 @@ import {
   fromMinorUnits,
   itemCostIssue,
   itemTimingIssue,
-  toMinorUnits,
+  parseMoneyInput,
   type IsoDate,
   type MealType,
 } from '@trplanner/shared';
 import { addDays } from '@trplanner/shared/time';
+
+import { moneyReasonMessage } from '@/features/expenses/expense-form';
 
 import type { MealDetail } from '@/features/meals/types';
 import type { MealDetailInput } from '@/features/meals/operations';
@@ -68,7 +70,6 @@ export const FORM_MESSAGES = {
   endNeedsStart: 'Bitiş için önce başlangıç saati ekle',
   duration: 'Süre 1–1440 dakika arasında olmalı',
   currency: 'Para birimi seç',
-  amount: 'Geçerli bir tutar gir',
   url: 'Geçerli bir bağlantı gir (https://…)',
   timing: 'Saat bilgisi tutarsız',
   cost: 'Tutar ve para birimi birlikte girilmeli',
@@ -201,11 +202,11 @@ export function validateItemForm(values: ItemFormValues, ctx: FormContext): Vali
     if (!CURRENCY.test(currency)) {
       errors.currency = FORM_MESSAGES.currency;
     } else {
-      const minor = toMinorUnits(values.costAmount, currency);
-      if (minor === null) {
-        errors.cost = FORM_MESSAGES.amount;
+      const parsed = parseMoneyInput(values.costAmount, currency);
+      if (!parsed.ok) {
+        errors.cost = moneyReasonMessage(parsed.reason, currency);
       } else {
-        costMinor = minor;
+        costMinor = parsed.minor;
         costCurrency = currency;
       }
     }

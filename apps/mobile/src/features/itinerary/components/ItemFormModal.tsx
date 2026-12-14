@@ -25,6 +25,7 @@ import {
   type FormErrors,
   type ItemFormValues,
 } from '../item-form';
+import { CostFields } from './CostFields';
 import { KIND_LABEL, SELECTABLE_KINDS } from '../item-format';
 import type { UpdateItemInput } from '../operations';
 import type { ItemKind, ItineraryItem } from '../types';
@@ -51,7 +52,6 @@ const DURATION_CHIPS: readonly { label: string; minutes: number }[] = [
   { label: '2 sa', minutes: 120 },
   { label: '3 sa', minutes: 180 },
 ];
-const CURRENCY_CHIPS = ['TRY', 'EUR', 'USD', 'GBP'] as const;
 
 type FieldName = keyof FormErrors;
 
@@ -320,36 +320,16 @@ export function ItemFormModal({
 
           {!isNote ? (
             <>
-              <View style={{ gap: theme.space.sm }}>
-                <TextField
-                  label={isMeal ? 'Tahmini ücret' : 'Ücret'}
-                  value={values.costAmount}
-                  onChangeText={(text) => set('costAmount', text)}
-                  onBlur={() => touch('cost')}
-                  placeholder="Örn. 45,00"
-                  keyboardType="decimal-pad"
-                  error={shown('cost')}
-                />
-                <View style={[styles.rowWrap, { gap: theme.space.sm }]}>
-                  {CURRENCY_CHIPS.map((code) => (
-                    <Chip
-                      key={code}
-                      label={code}
-                      selected={values.costCurrency === code}
-                      onPress={() => set('costCurrency', code)}
-                    />
-                  ))}
-                </View>
-                <TextField
-                  label="Para birimi (ISO, örn. TRY)"
-                  value={values.costCurrency}
-                  onChangeText={(text) => set('costCurrency', text.toUpperCase().slice(0, 3))}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  maxLength={3}
-                  error={shown('currency')}
-                />
-              </View>
+              <CostFields
+                label={isMeal ? 'Tahmini ücret' : 'Ücret'}
+                amount={values.costAmount}
+                currency={values.costCurrency}
+                onAmountChange={(text) => set('costAmount', text)}
+                onCurrencyChange={(code) => set('costCurrency', code)}
+                onBlur={() => touch('cost')}
+                amountError={shown('cost')}
+                currencyError={shown('currency')}
+              />
 
               <TextField
                 label="Rezervasyon kodu"

@@ -217,7 +217,7 @@ export async function deleteStay(
     // Its notes are hidden by their live-parent join and tombstoned by the server's cascade; only
     // never-sent ones are dropped here (notes/cascade.ts).
     if (options.keepExpenses === true) {
-      await unlinkExpensesOfTarget(tx, { kind: 'stay', stayId: id }, now);
+      await unlinkExpensesOfTarget(tx, { kind: 'stay', stayId: id }, stay.name, now);
     }
     if (stay.version === 0) {
       await dropQueuedNoteWrites(tx, { stayId: id }, now);

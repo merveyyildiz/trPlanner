@@ -12,6 +12,7 @@ import {
 } from '@/features/meals/meal-format';
 import { useMealDetail } from '@/features/meals/use-meal';
 import { NotesSection } from '@/features/notes/components/NotesSection';
+import { ExpensesSection } from '@/features/expenses/components/ExpensesSection';
 import { RemindersSection } from '@/features/reminders/components/RemindersSection';
 import {
   Button,
@@ -213,6 +214,15 @@ export function ItemDetailSheet({
             contextLabel={item.title}
             onAddTime={() => onAddTime(item)}
           />
+
+          {item.kind === 'note' ? null : (
+            <ExpensesSection
+              tripId={item.trip_id}
+              target={{ kind: 'item', itemId: item.id }}
+              contextLabel={item.title}
+              onNavigate={onClose}
+            />
+          )}
 
           <NotesSection target={{ kind: 'item', itemId: item.id }} contextLabel={item.title} />
 

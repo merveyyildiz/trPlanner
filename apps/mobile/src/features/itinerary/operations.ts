@@ -370,7 +370,7 @@ export async function deleteItem(
     await tombstoneMealDetail(tx, id, now);
     // Notes on the item are hidden by their live-parent join; only never-sent ones are dropped.
     if (options.keepExpenses === true) {
-      await unlinkExpensesOfTarget(tx, { kind: 'item', itemId: id }, now);
+      await unlinkExpensesOfTarget(tx, { kind: 'item', itemId: id }, item.title, now);
     }
     if (item.version === 0) {
       await dropQueuedNoteWrites(tx, { itemId: id }, now);
