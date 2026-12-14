@@ -523,7 +523,7 @@ function categoryName(category: ExpenseCategory): string {
   return expenseCategoryLabel(category);
 }
 
-function FieldRow({
+export function FieldRow({
   label,
   value,
   muted,

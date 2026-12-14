@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { SearchX } from 'lucide-react-native';
 
 import { useDb } from '@/features/data/DatabaseProvider';
+import { tripDocumentsSentence } from '@/features/documents/document-model';
+import { useTripDocumentUsage } from '@/features/documents/use-documents';
 import { tripExpenseCountsPhrase } from '@/features/expenses/expense-model';
 import { useTripExpenseCounts } from '@/features/expenses/use-expenses';
 import { NotesSection } from '@/features/notes/components/NotesSection';
@@ -61,6 +63,7 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
   const toast = useToast();
   const { trip, destinations, days, loading, error, refresh } = useTripDetail(tripId);
   const { counts: expenseCounts } = useTripExpenseCounts(tripId);
+  const { usage: documentUsage } = useTripDocumentUsage(tripId);
   const data = useOverviewData(tripId);
   const now = useNow();
   const [form, setForm] = useState<FormState>(null);
@@ -289,6 +292,7 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
             {expenseCounts.expenses + expenseCounts.budgets > 0
               ? `"${trip.name}" ve içindeki tüm günler, destinasyonlar, ulaşım, konaklama, notlar, ${tripExpenseCountsPhrase(expenseCounts)} silinecek.`
               : `"${trip.name}" ve içindeki tüm günler, destinasyonlar, ulaşım, konaklama ve notlar silinecek.`}
+            {tripDocumentsSentence(documentUsage.count)}
           </Text>
           {deleteError !== null ? <Banner variant="error" message={deleteError} /> : null}
           <Button label="Evet, sil" onPress={() => void confirmDelete()} loading={deleting} />

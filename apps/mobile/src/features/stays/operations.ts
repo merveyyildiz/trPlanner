@@ -4,6 +4,7 @@ import { StayCreatePatch, StayUpdatePatch, stayCostIssue, stayDatesIssue } from 
 
 import { emitLocalWrite } from '@/features/data/data-events';
 import { runInTransaction } from '@/features/data/write-queue';
+import { deleteDocumentsOfTarget, unlinkDocumentsOfTarget } from '@/features/documents/operations';
 import { dropQueuedExpenseWrites } from '@/features/expenses/cascade';
 import { unlinkExpensesOfTarget } from '@/features/expenses/operations';
 import { dropQueuedNoteWrites } from '@/features/notes/cascade';
@@ -202,11 +203,11 @@ export async function updateStay(
   }
 }
 
-/** `keepExpenses`: see `deleteItem` in itinerary/operations. */
+/** `keepExpenses` / `keepDocuments`: see `deleteItem` in itinerary/operations. */
 export async function deleteStay(
   db: SQLiteDatabase,
   id: string,
-  options: { keepExpenses?: boolean } = {},
+  options: { keepExpenses?: boolean; keepDocuments?: boolean } = {},
 ): Promise<void> {
   const now = new Date().toISOString();
   const deleted = await runInTransaction(db, async (tx) => {
@@ -218,6 +219,11 @@ export async function deleteStay(
     // never-sent ones are dropped here (notes/cascade.ts).
     if (options.keepExpenses === true) {
       await unlinkExpensesOfTarget(tx, { kind: 'stay', stayId: id }, stay.name, now);
+    }
+    if (options.keepDocuments === true) {
+      await unlinkDocumentsOfTarget(tx, { kind: 'stay', stayId: id });
+    } else {
+      await deleteDocumentsOfTarget(tx, { kind: 'stay', stayId: id }, now);
     }
     if (stay.version === 0) {
       await dropQueuedNoteWrites(tx, { stayId: id }, now);

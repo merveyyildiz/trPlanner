@@ -414,7 +414,7 @@ async function writeDetailChange(
 export function deleteTransport(
   db: SQLiteDatabase,
   itemId: string,
-  options: { keepExpenses?: boolean } = {},
+  options: { keepExpenses?: boolean; keepDocuments?: boolean } = {},
 ): Promise<void> {
   return deleteItem(db, itemId, options);
 }

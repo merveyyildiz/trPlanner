@@ -26,6 +26,10 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn() }) }));
 jest.mock('expo-crypto', () => ({
   randomUUID: (): string => require('node:crypto').randomUUID(),
 }));
+// Documents need the file store provider and native file modules; they are tested on their own.
+jest.mock('@/features/documents/components/DocumentsSection', () => ({
+  DocumentsSection: () => null,
+}));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn().mockResolvedValue(true) }));
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(),

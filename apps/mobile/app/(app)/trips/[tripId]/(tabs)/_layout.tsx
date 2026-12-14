@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import {
   CalendarDays,
+  FileText,
   LayoutDashboard,
   MapPin,
   Wallet,
@@ -70,6 +71,14 @@ export default function TripTabsLayout() {
           title: 'Harcamalar',
           tabBarAccessibilityLabel: 'Harcamalar sekmesi',
           tabBarIcon: tabIcon(Wallet),
+        }}
+      />
+      <Tabs.Screen
+        name="documents"
+        options={{
+          title: 'Belgeler',
+          tabBarAccessibilityLabel: 'Belgeler sekmesi',
+          tabBarIcon: tabIcon(FileText),
         }}
       />
       <Tabs.Screen

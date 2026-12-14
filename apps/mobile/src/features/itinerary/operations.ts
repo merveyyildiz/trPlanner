@@ -22,6 +22,7 @@ import { runInTransaction } from '@/features/data/write-queue';
 import { enqueue, parseOrThrow, ValidationError } from '@/features/trips/mutation-helpers';
 import { getTripById, getTripDayById } from '@/features/trips/trip-repository';
 import { tombstoneMealDetail } from '@/features/meals/cascade';
+import { deleteDocumentsOfTarget, unlinkDocumentsOfTarget } from '@/features/documents/operations';
 import { dropQueuedExpenseWrites } from '@/features/expenses/cascade';
 import { unlinkExpensesOfTarget } from '@/features/expenses/operations';
 import { dropQueuedNoteWrites } from '@/features/notes/cascade';
@@ -351,13 +352,13 @@ export async function clearItemTime(db: SQLiteDatabase, id: string): Promise<voi
 
 /**
  * `keepExpenses` unlinks the item's expenses first, in the same transaction, so they survive the
- * delete (dialog choice "harcamaları koru"). Otherwise they are hidden with the item and the server
+ * delete (dialog choice "harcamaları koru"); `keepDocuments` does the same for documents. Otherwise they are hidden with the item and the server
  * cascades the delete to them.
  */
 export async function deleteItem(
   db: SQLiteDatabase,
   id: string,
-  options: { keepExpenses?: boolean } = {},
+  options: { keepExpenses?: boolean; keepDocuments?: boolean } = {},
 ): Promise<void> {
   const now = new Date().toISOString();
   const deleted = await runInTransaction(db, async (tx) => {
@@ -371,6 +372,12 @@ export async function deleteItem(
     // Notes on the item are hidden by their live-parent join; only never-sent ones are dropped.
     if (options.keepExpenses === true) {
       await unlinkExpensesOfTarget(tx, { kind: 'item', itemId: id }, item.title, now);
+    }
+    // Documents are local-only: without this they are hidden with the item and swept (ADR 0024).
+    if (options.keepDocuments === true) {
+      await unlinkDocumentsOfTarget(tx, { kind: 'item', itemId: id });
+    } else {
+      await deleteDocumentsOfTarget(tx, { kind: 'item', itemId: id }, now);
     }
     if (item.version === 0) {
       await dropQueuedNoteWrites(tx, { itemId: id }, now);

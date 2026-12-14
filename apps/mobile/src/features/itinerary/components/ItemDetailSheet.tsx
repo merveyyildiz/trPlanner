@@ -12,6 +12,7 @@ import {
 } from '@/features/meals/meal-format';
 import { useMealDetail } from '@/features/meals/use-meal';
 import { NotesSection } from '@/features/notes/components/NotesSection';
+import { DocumentsSection } from '@/features/documents/components/DocumentsSection';
 import { ExpensesSection } from '@/features/expenses/components/ExpensesSection';
 import { RemindersSection } from '@/features/reminders/components/RemindersSection';
 import {
@@ -217,6 +218,15 @@ export function ItemDetailSheet({
 
           {item.kind === 'note' ? null : (
             <ExpensesSection
+              tripId={item.trip_id}
+              target={{ kind: 'item', itemId: item.id }}
+              contextLabel={item.title}
+              onNavigate={onClose}
+            />
+          )}
+
+          {item.kind === 'note' ? null : (
+            <DocumentsSection
               tripId={item.trip_id}
               target={{ kind: 'item', itemId: item.id }}
               contextLabel={item.title}

@@ -4,7 +4,7 @@ import { migrateLegacyItems } from './migrations/items-to-itinerary';
 
 // SCHEMA_V1..V4 are exported only so upgrade tests can build a legacy database.
 // Bump together with a new `if (version < N)` step in initializeDatabase (ADR 0006).
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export const SCHEMA_V1 = `
   CREATE TABLE IF NOT EXISTS trips (
@@ -363,6 +363,29 @@ export const SCHEMA_V8 = `
   CREATE INDEX IF NOT EXISTS expense_budgets_trip_id_idx ON expense_budgets(trip_id);
 `;
 
+// ADR 0024. LOCAL-ONLY table: no version, server_seq or outbox entry, never pushed or pulled (the
+// file lives on this phone only). `file_name` is the generated `<id>.<ext>` inside the app's private
+// document directory; `display_name` is what the user sees. `deleted_at` marks a row whose file is
+// being removed: the sweep deletes the file, then the row.
+export const SCHEMA_V9 = `
+  CREATE TABLE IF NOT EXISTS documents (
+    id TEXT PRIMARY KEY NOT NULL,
+    trip_id TEXT NOT NULL REFERENCES trips(id),
+    item_id TEXT REFERENCES itinerary_items(id),
+    stay_id TEXT REFERENCES stays(id),
+    display_name TEXT NOT NULL CHECK(length(display_name) >= 1 AND length(display_name) <= 200),
+    file_name TEXT NOT NULL UNIQUE,
+    mime_type TEXT NOT NULL CHECK(mime_type IN ('application/pdf', 'image/jpeg', 'image/png', 'image/heic')),
+    size_bytes INTEGER NOT NULL CHECK(size_bytes > 0 AND size_bytes <= 10485760),
+    created_at TEXT NOT NULL,
+    deleted_at TEXT,
+    CHECK((item_id IS NOT NULL) + (stay_id IS NOT NULL) <= 1)
+  );
+  CREATE INDEX IF NOT EXISTS documents_trip_id_idx ON documents(trip_id);
+  CREATE INDEX IF NOT EXISTS documents_item_id_idx ON documents(item_id);
+  CREATE INDEX IF NOT EXISTS documents_stay_id_idx ON documents(stay_id);
+`;
+
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   // Connection settings must be applied outside the migration transaction.
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -411,6 +434,10 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     if (version < 8) {
       // Purely additive: two new tables, no existing row or outbox entry is touched.
       await db.execAsync(SCHEMA_V8);
+    }
+    if (version < 9) {
+      // Purely additive: one local-only table, no existing row or outbox entry is touched.
+      await db.execAsync(SCHEMA_V9);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

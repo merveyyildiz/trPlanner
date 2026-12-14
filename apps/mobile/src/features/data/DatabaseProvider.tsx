@@ -2,6 +2,7 @@ import { Component, useEffect, useState, type ReactNode } from 'react';
 import { SQLiteProvider, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 
 import { useAuth } from '@/features/auth/AuthProvider';
+import { DocumentStoreProvider } from '@/features/documents/DocumentStoreProvider';
 import { ensureDatabaseOwner } from '@/features/trips/sync-meta-repository';
 import { ErrorState, Skeleton } from '@/ui';
 
@@ -74,7 +75,9 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   return (
     <DatabaseErrorBoundary>
       <SQLiteProvider databaseName="trplanner.db" onInit={initializeDatabase}>
-        <OwnerGate>{children}</OwnerGate>
+        <OwnerGate>
+          <DocumentStoreProvider>{children}</DocumentStoreProvider>
+        </OwnerGate>
       </SQLiteProvider>
     </DatabaseErrorBoundary>
   );

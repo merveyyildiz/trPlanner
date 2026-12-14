@@ -5,6 +5,7 @@ import { CopyRefButton } from '@/features/itinerary/components/CopyRefButton';
 import { formatMoney } from '@/features/itinerary/item-format';
 import { dateWithWeekday, spellOut } from '@/features/transport/transport-model';
 import { NotesSection } from '@/features/notes/components/NotesSection';
+import { DocumentsSection } from '@/features/documents/components/DocumentsSection';
 import { ExpensesSection } from '@/features/expenses/components/ExpensesSection';
 import { RemindersSection } from '@/features/reminders/components/RemindersSection';
 import { Button, Sheet, Text, useTheme, withOpacity } from '@/ui';
@@ -112,6 +113,13 @@ export function StayDetailSheet({
           />
 
           <ExpensesSection
+            tripId={stay.trip_id}
+            target={{ kind: 'stay', stayId: stay.id }}
+            contextLabel={stay.name}
+            onNavigate={onClose}
+          />
+
+          <DocumentsSection
             tripId={stay.trip_id}
             target={{ kind: 'stay', stayId: stay.id }}
             contextLabel={stay.name}

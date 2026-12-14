@@ -16,6 +16,8 @@ export type LinkSheetProps = {
   selectedKey: string;
   onSelect: (option: LinkOption | null) => void;
   onDismiss: () => void;
+  /** The "no link" row; documents call it `Bu seyahat`. */
+  noneLabel?: string;
 };
 
 /** What the expense belongs to (UX spec S4.2): transport, stays, then items by day and ideas. */
@@ -28,6 +30,7 @@ export function LinkSheet({
   selectedKey,
   onSelect,
   onDismiss,
+  noneLabel = 'Bağlantı yok',
 }: LinkSheetProps) {
   const theme = useTheme();
   const [query, setQuery] = useState('');
@@ -57,7 +60,7 @@ export function LinkSheet({
           <TextField label="Ara" value={query} onChangeText={setQuery} autoCorrect={false} />
           <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
             <Row
-              label="Bağlantı yok"
+              label={noneLabel}
               selected={selectedKey === 'none'}
               muted
               onPress={() => onSelect(null)}

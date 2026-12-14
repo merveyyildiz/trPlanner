@@ -24,6 +24,7 @@ description: trPlanner's travel domain model — trips, trip days, destinations,
 | **Reminder**       | A request to be notified a fixed offset before an event time.                                                                                                              |
 | **Expense**        | Money actually spent on the trip, in one currency, optionally linked to an item or stay.                                                                                  |
 | **Expense budget** | A spending limit for one category in one currency within a trip.                                                                                                         |
+| **Document**       | A PDF/JPEG/PNG/HEIC file kept only on this device, linked to the trip, an item or a stay (ADR 0024).                                                                      |
 
 ## Entities and relationships
 
@@ -37,7 +38,7 @@ User 1─* Trip 1─* Destination
           │ 1─* Reminder  → target: item (incl. transport) | stay (check-in / check-out)
           │ 1─* Expense   → optional link: item (incl. transport) | stay
           │ 1─* ExpenseBudget (per category + currency)
-          └ (future) 1─* Document
+          └ 1─* Document  → device-only; link: trip | item (incl. transport) | stay
 ```
 
 Every row carries `user_id` and (below Trip) `trip_id`, so ownership and sync scope are one indexed
@@ -161,10 +162,19 @@ with the smallest id is effective. Trip delete tombstones budgets.
 Money input (ADR 0023 Part 7): `toMinorUnits` accepts thousands separators per currency digits and
 rejects excess decimals instead of rounding.
 
+### Document
+
+ADR 0024: **device-only**. A file in the app-private directory (`<uuidv7>.<ext>`) plus a row in the
+local `documents` table (SQLite V9). No `version`, `server_seq`, outbox, API route or Postgres table;
+never synced, never uploaded. Types PDF/JPEG/PNG/HEIC, checked by MIME and magic bytes; 10 MB per
+file, 50 MB per trip. Link: the trip (both ids null), one item (incl. transport) or one stay, never
+both. Deleting the target or the trip deletes its documents and files (not restorable; the dialog
+names the count). Logout keeps them. Losing the phone loses them. Orphan files/rows are swept at
+startup.
+
 ### Future (not MVP) — keep the model open for
 
-- **Document:** `trip_id`, optional target, `kind` (`ticket`, `booking`, `insurance`, `other`),
-  file stored in object storage, cached on device for offline. Requires a file-sync ADR.
+- Document sync across devices (needs a file-sync ADR and a "not on this device" state).
 
 ## Edge cases to remember
 

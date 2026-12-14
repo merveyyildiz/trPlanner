@@ -200,7 +200,7 @@ async function writeDetailChange(
 export function deleteMeal(
   db: SQLiteDatabase,
   itemId: string,
-  options: { keepExpenses?: boolean } = {},
+  options: { keepExpenses?: boolean; keepDocuments?: boolean } = {},
 ): Promise<void> {
   return deleteItem(db, itemId, options);
 }

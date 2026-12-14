@@ -16,6 +16,12 @@ import {
 import { useTripMealDetails } from '@/features/meals/use-meal';
 import { DayNotesStrip } from '@/features/notes/components/DayNotesStrip';
 import { dayContextLabel } from '@/features/notes/note-format';
+import {
+  keepActionLabel,
+  keptToast,
+  withDocumentsSentence,
+} from '@/features/documents/document-model';
+import { useDocumentCountFor } from '@/features/documents/use-documents';
 import { itemDeleteMessage, stayDeleteMessage } from '@/features/expenses/expense-model';
 import { useLinkedExpenseSummaryFor } from '@/features/expenses/use-expenses';
 import { useNoteCount } from '@/features/notes/use-note-count';
@@ -230,6 +236,13 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
     deleteFor === null ? null : { kind: 'item', itemId: deleteFor.id },
   );
   const deleteStayExpenses = useLinkedExpenseSummaryFor(
+    deleteStayFor === null ? null : { kind: 'stay', stayId: deleteStayFor.id },
+  );
+
+  const deleteItemDocuments = useDocumentCountFor(
+    deleteFor === null ? null : { kind: 'item', itemId: deleteFor.id },
+  );
+  const deleteStayDocuments = useDocumentCountFor(
     deleteStayFor === null ? null : { kind: 'stay', stayId: deleteStayFor.id },
   );
 
@@ -451,7 +464,10 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
   );
 
   const confirmDelete = useCallback(
-    async (keepExpenses: boolean) => {
+    async (keep: boolean) => {
+      // The button label already said what is kept; a count that is still loading must not turn the choice off.
+      const keepExpenses = keep;
+      const keepDocuments = keep;
       const item = deleteFor;
       setDeleteFor(null);
       if (item === null) {
@@ -460,24 +476,24 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
       setSelectedId(null);
       try {
         if (item.kind === 'transport') {
-          await deleteTransport(db, item.id, { keepExpenses });
+          await deleteTransport(db, item.id, { keepExpenses, keepDocuments });
         } else {
-          await deleteItem(db, item.id, { keepExpenses });
+          await deleteItem(db, item.id, { keepExpenses, keepDocuments });
         }
         toast.show({
-          message: keepExpenses
-            ? `Silindi. ${deleteItemExpenses.count} harcama korundu.`
-            : 'Silindi',
+          message: keep ? keptToast(deleteItemExpenses.count, deleteItemDocuments) : 'Silindi',
         });
       } catch {
         toast.show({ message: 'Silinemedi. Tekrar dene.' });
       }
     },
-    [db, deleteFor, deleteItemExpenses.count, toast],
+    [db, deleteFor, deleteItemExpenses.count, deleteItemDocuments, toast],
   );
 
   const confirmDeleteStay = useCallback(
-    async (keepExpenses: boolean) => {
+    async (keep: boolean) => {
+      const keepExpenses = keep;
+      const keepDocuments = keep;
       const stay = deleteStayFor;
       setDeleteStayFor(null);
       if (stay === null) {
@@ -485,17 +501,15 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
       }
       setStayId(null);
       try {
-        await deleteStay(db, stay.id, { keepExpenses });
+        await deleteStay(db, stay.id, { keepExpenses, keepDocuments });
         toast.show({
-          message: keepExpenses
-            ? `Silindi. ${deleteStayExpenses.count} harcama korundu.`
-            : 'Silindi',
+          message: keep ? keptToast(deleteStayExpenses.count, deleteStayDocuments) : 'Silindi',
         });
       } catch {
         toast.show({ message: 'Silinemedi. Tekrar dene.' });
       }
     },
-    [db, deleteStayFor, deleteStayExpenses.count, toast],
+    [db, deleteStayFor, deleteStayExpenses.count, deleteStayDocuments, toast],
   );
 
   const openAdd = useCallback(() => {
@@ -820,14 +834,19 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
         message={
           deleteFor === null
             ? undefined
-            : itemDeleteMessage(deleteFor.title, deleteItemNotes, deleteItemExpenses)
+            : withDocumentsSentence(
+                itemDeleteMessage(deleteFor.title, deleteItemNotes, deleteItemExpenses),
+                deleteItemDocuments,
+              )
         }
         onRequestClose={() => setDeleteFor(null)}
         actions={[
           { label: 'Sil', tone: 'danger', onPress: () => void confirmDelete(false) },
-          ...(deleteItemExpenses.count > 0
-            ? [{ label: 'Harcamaları koru ve sil', onPress: () => void confirmDelete(true) }]
-            : []),
+          ...keepActions(
+            deleteItemExpenses.count,
+            deleteItemDocuments,
+            () => void confirmDelete(true),
+          ),
           { label: 'Vazgeç', onPress: () => setDeleteFor(null) },
         ]}
       />
@@ -835,18 +854,33 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
       <Dialog
         visible={deleteStayFor !== null}
         title={deleteStayFor === null ? 'Silinsin mi?' : `${deleteStayFor.name} silinsin mi?`}
-        message={stayDeleteMessage(deleteStayNotes, deleteStayExpenses)}
+        message={withDocumentsSentence(
+          stayDeleteMessage(deleteStayNotes, deleteStayExpenses),
+          deleteStayDocuments,
+        )}
         onRequestClose={() => setDeleteStayFor(null)}
         actions={[
           { label: 'Sil', tone: 'danger', onPress: () => void confirmDeleteStay(false) },
-          ...(deleteStayExpenses.count > 0
-            ? [{ label: 'Harcamaları koru ve sil', onPress: () => void confirmDeleteStay(true) }]
-            : []),
+          ...keepActions(
+            deleteStayExpenses.count,
+            deleteStayDocuments,
+            () => void confirmDeleteStay(true),
+          ),
           { label: 'Vazgeç', onPress: () => setDeleteStayFor(null) },
         ]}
       />
     </View>
   );
+}
+
+// The third dialog action, named for what the record has (expenses, documents or both).
+function keepActions(
+  expenses: number,
+  documents: number,
+  onPress: () => void,
+): { label: string; onPress: () => void }[] {
+  const label = keepActionLabel(expenses, documents);
+  return label === null ? [] : [{ label, onPress }];
 }
 
 const styles = StyleSheet.create({
