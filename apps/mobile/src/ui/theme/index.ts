@@ -1,6 +1,7 @@
 export { darkTheme, lightTheme } from './themes';
 export type { ColorScheme, Theme } from './themes';
-export { ThemeProvider, useTheme } from './ThemeProvider';
+export { ThemeProvider, useTheme, useThemePreference } from './ThemeProvider';
+export { parseThemePreference, themePreferences, type ThemePreference } from './theme-preference';
 export { useFonts } from './fonts';
 export { kindColorKey, kindIconColorKey, itemKinds, withOpacity } from './colors';
 export type { ItemKind, SemanticColors } from './colors';

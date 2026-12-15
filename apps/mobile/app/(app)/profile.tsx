@@ -1,4 +1,4 @@
-import { Alert, Platform } from 'react-native';
+import { Alert, Platform, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Bug } from 'lucide-react-native';
 
@@ -7,13 +7,32 @@ import { usePendingChanges } from '@/features/auth/usePendingChanges';
 import { useDb } from '@/features/data/DatabaseProvider';
 import { isDevToolsEnabled } from '@/features/dev/dev-tools';
 import { getOutboxCount } from '@/features/trips/outbox-repository';
-import { Banner, Button, Card, ListRow, Screen, Skeleton, Text, useTheme } from '@/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  Chip,
+  ListRow,
+  Screen,
+  Skeleton,
+  Text,
+  useTheme,
+  useThemePreference,
+  type ThemePreference,
+} from '@/ui';
+
+const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'Sistem' },
+  { value: 'light', label: 'Açık' },
+  { value: 'dark', label: 'Koyu' },
+];
 
 export default function ProfileScreen() {
   const auth = useAuth();
   const db = useDb();
   const router = useRouter();
   const theme = useTheme();
+  const themePreference = useThemePreference();
   const pending = usePendingChanges();
 
   if (auth.status === 'loading') {
@@ -74,6 +93,21 @@ export default function ProfileScreen() {
           Email
         </Text>
         <Text variant="bodyLarge">{user.email}</Text>
+      </Card>
+      <Card>
+        <Text variant="labelLarge" tone="textMuted" style={{ marginBottom: theme.space.sm }}>
+          Tema
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm }}>
+          {THEME_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              selected={themePreference.preference === option.value}
+              onPress={() => themePreference.setPreference(option.value)}
+            />
+          ))}
+        </View>
       </Card>
       {__DEV__ ? (
         <ListRow
