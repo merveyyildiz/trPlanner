@@ -1,6 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import DateTimePicker, {
+  DateTimePickerAndroid,
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
 import type { City } from '@trplanner/shared';
 import {
   Calendar,
@@ -22,6 +26,7 @@ import {
   type TripFormValues,
 } from '@/features/trips/trip-form';
 import { createTrip, updateTrip, ValidationError } from '@/features/trips/trip-operations';
+import { parseIsoDate, pickerStartDate, toIsoDate } from '@/features/trips/date-picker';
 import { useTripDetail } from '@/features/trips/use-trips';
 import { Banner, EmptyState, ErrorState, PressableScale, Screen, Skeleton, Text } from '@/ui';
 
@@ -108,21 +113,48 @@ function WebDateInput({ value, onChange }: { value: string; onChange: (v: string
   } as Record<string, unknown>);
 }
 
-/** Date card — native date picker on web, plain TextInput on mobile. */
+/**
+ * Date card: the browser's date input on web; on mobile a text field plus a calendar button that
+ * opens the system date picker (Android dialog, iOS inline). Typing a date still works.
+ */
 function DateCard({
   label,
   value,
   onChange,
   error,
   icon,
+  fallbackDate = null,
+  minimumDate,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   error?: string;
   icon: React.ReactNode;
+  /** Where the picker opens when the field is empty (the end card opens on the start date). */
+  fallbackDate?: string | null;
+  minimumDate?: Date;
 }) {
   const hasError = error !== undefined && error.length > 0;
+  const [iosOpen, setIosOpen] = useState(false);
+
+  const onPicked = (event: DateTimePickerEvent, date?: Date): void => {
+    if (event.type === 'set' && date !== undefined) onChange(toIsoDate(date));
+  };
+
+  const openPicker = (): void => {
+    const start = pickerStartDate(value, fallbackDate);
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: start,
+        mode: 'date',
+        minimumDate,
+        onChange: onPicked,
+      });
+    } else {
+      setIosOpen((open) => !open);
+    }
+  };
 
   return (
     <View
@@ -148,10 +180,27 @@ function DateCard({
               placeholderTextColor={S.outline}
               style={[styles.dateValue, { color: S.onSurface, flex: 1 }, noOutline]}
             />
-            {icon}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${label} tarihini takvimden seç`}
+              onPress={openPicker}
+              hitSlop={8}
+              style={styles.calendarButton}
+            >
+              {icon}
+            </Pressable>
           </>
         )}
       </View>
+      {Platform.OS === 'ios' && iosOpen ? (
+        <DateTimePicker
+          value={pickerStartDate(value, fallbackDate)}
+          mode="date"
+          display="inline"
+          minimumDate={minimumDate}
+          onChange={onPicked}
+        />
+      ) : null}
       {hasError ? (
         <Text variant="bodySmall" style={{ color: S.error }}>
           {error}
@@ -487,6 +536,8 @@ export default function CreateTripScreen() {
               onChange={set('endDate')}
               error={errors.endDate}
               icon={<CalendarCheck size={18} color={S.coral} />}
+              fallbackDate={values.startDate === '' ? null : values.startDate}
+              minimumDate={parseIsoDate(values.startDate) ?? undefined}
             />
           </View>
         </View>
@@ -588,6 +639,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 4,
   },
+  calendarButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   dateValue: {
     flex: 1,
     fontSize: 14,
