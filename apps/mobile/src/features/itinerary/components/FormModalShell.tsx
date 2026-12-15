@@ -9,6 +9,8 @@ import {
   View,
 } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { Dialog, Text, useTheme } from '@/ui';
 
 export type FormModalShellProps = {
@@ -34,6 +36,7 @@ export function FormModalShell({
   children,
 }: FormModalShellProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const requestClose = (): void => {
@@ -45,7 +48,13 @@ export function FormModalShell({
   };
 
   return (
-    <Modal visible animationType="slide" onRequestClose={requestClose}>
+    <Modal
+      visible
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={requestClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.flex, { backgroundColor: theme.color.bg }]}
@@ -53,7 +62,11 @@ export function FormModalShell({
         <View
           style={[
             styles.header,
-            { paddingHorizontal: theme.space.lg, borderBottomColor: theme.color.border },
+            {
+              paddingHorizontal: theme.space.lg,
+              borderBottomColor: theme.color.border,
+              paddingTop: 12 + insets.top,
+            },
           ]}
         >
           <Pressable
@@ -90,7 +103,7 @@ export function FormModalShell({
           contentContainerStyle={{
             padding: theme.space.lg,
             gap: theme.space.lg,
-            paddingBottom: theme.space.xxxl,
+            paddingBottom: theme.space.xxxl + insets.bottom,
           }}
         >
           {children}

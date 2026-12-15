@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { searchCities, type City } from '@trplanner/shared';
 import { ChevronRight, MapPin } from 'lucide-react-native';
 
@@ -78,6 +79,7 @@ type PickerProps = {
 
 function CityPickerModal({ title, destinations, sameAs, onPick, onClose }: PickerProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const results = useMemo(() => searchCities(query, 8), [query]);
   // Fixed at open: the clock hint should not tick while the user is choosing.
@@ -85,12 +87,22 @@ function CityPickerModal({ title, destinations, sameAs, onPick, onClose }: Picke
   const trimmed = query.trim();
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={[styles.flex, { backgroundColor: theme.color.bg }]}>
         <View
           style={[
             styles.header,
-            { paddingHorizontal: theme.space.lg, borderBottomColor: theme.color.border },
+            {
+              paddingHorizontal: theme.space.lg,
+              borderBottomColor: theme.color.border,
+              paddingTop: 12 + insets.top,
+            },
           ]}
         >
           <Text variant="titleMedium" accessibilityRole="header">
@@ -107,7 +119,11 @@ function CityPickerModal({ title, destinations, sameAs, onPick, onClose }: Picke
         </View>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: theme.space.lg, gap: theme.space.md }}
+          contentContainerStyle={{
+            padding: theme.space.lg,
+            gap: theme.space.md,
+            paddingBottom: theme.space.lg + insets.bottom,
+          }}
         >
           <TextField
             label="Şehir ara"

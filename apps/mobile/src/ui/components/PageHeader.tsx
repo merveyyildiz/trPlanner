@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, type LucideIcon } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from './Text';
 
@@ -29,9 +30,11 @@ export function PageHeader({
   onRightPress,
 }: PageHeaderProps) {
   const router = useRouter();
+  // Edge-to-edge Android and notched iPhones draw under the status bar; pad the header by it.
+  const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, { height: 64 + insets.top, paddingTop: insets.top }]}>
       {showBack ? (
         <Pressable
           onPress={onBack ?? (() => router.back())}

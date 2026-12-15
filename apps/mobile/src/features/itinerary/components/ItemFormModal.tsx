@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { MealDetailInput } from '@/features/meals/operations';
 import { MealTypeChips } from '@/features/meals/components/MealTypeChips';
@@ -66,6 +67,7 @@ export function ItemFormModal({
   onClose,
 }: ItemFormModalProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const initial = useMemo(
     () =>
       item === null
@@ -130,7 +132,13 @@ export function ItemFormModal({
   const canSave = values.title.trim() !== '' && !saving;
 
   return (
-    <Modal visible animationType="slide" onRequestClose={requestClose}>
+    <Modal
+      visible
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={requestClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.flex, { backgroundColor: theme.color.bg }]}
@@ -138,7 +146,11 @@ export function ItemFormModal({
         <View
           style={[
             styles.header,
-            { paddingHorizontal: theme.space.lg, borderBottomColor: theme.color.border },
+            {
+              paddingHorizontal: theme.space.lg,
+              borderBottomColor: theme.color.border,
+              paddingTop: 12 + insets.top,
+            },
           ]}
         >
           <Pressable
@@ -175,7 +187,7 @@ export function ItemFormModal({
           contentContainerStyle={{
             padding: theme.space.lg,
             gap: theme.space.lg,
-            paddingBottom: theme.space.xxxl,
+            paddingBottom: theme.space.xxxl + insets.bottom,
           }}
         >
           <View style={{ gap: theme.space.xs }}>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Image, Modal, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale, Text, useTheme } from '@/ui';
 
@@ -16,12 +17,24 @@ export type ImageViewerProps = {
 /** Full-screen image (UX spec S4). No zoom in 9b; the external app is the way to zoom or print. */
 export function ImageViewer({ visible, title, uri, onClose, onOpenExternally }: ImageViewerProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [failed, setFailed] = useState(false);
 
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={[styles.root, { backgroundColor: '#000000' }]}>
-        <View style={[styles.header, { paddingHorizontal: theme.space.lg, gap: theme.space.md }]}>
+        <View
+          style={[
+            styles.header,
+            { paddingHorizontal: theme.space.lg, gap: theme.space.md, paddingTop: 12 + insets.top },
+          ]}
+        >
           <Text variant="titleMedium" style={[styles.flex, styles.light]} numberOfLines={1}>
             {title}
           </Text>
@@ -55,7 +68,12 @@ export function ImageViewer({ visible, title, uri, onClose, onOpenExternally }: 
           )}
         </View>
 
-        <View style={[styles.footer, { padding: theme.space.lg }]}>
+        <View
+          style={[
+            styles.footer,
+            { padding: theme.space.lg, paddingBottom: theme.space.lg + insets.bottom },
+          ]}
+        >
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Başka uygulamada aç"

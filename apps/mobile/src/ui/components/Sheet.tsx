@@ -116,7 +116,13 @@ function NativeSheet({ visible, onDismiss, title, children }: SheetProps) {
   });
 
   return (
-    <Modal transparent animationType="none" statusBarTranslucent onRequestClose={onDismiss}>
+    <Modal
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onDismiss}
+    >
       <View style={nativeStyles.root}>
         <Animated.View
           style={[

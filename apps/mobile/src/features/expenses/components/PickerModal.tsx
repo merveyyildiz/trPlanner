@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text, useTheme } from '@/ui';
 
@@ -17,8 +18,15 @@ export type PickerModalProps = {
  */
 export function PickerModal({ visible, title, onDismiss, children }: PickerModalProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onDismiss}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onDismiss}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.flex, { backgroundColor: theme.color.bg }]}
@@ -26,7 +34,11 @@ export function PickerModal({ visible, title, onDismiss, children }: PickerModal
         <View
           style={[
             styles.header,
-            { paddingHorizontal: theme.space.lg, borderBottomColor: theme.color.border },
+            {
+              paddingHorizontal: theme.space.lg,
+              borderBottomColor: theme.color.border,
+              paddingTop: insets.top,
+            },
           ]}
         >
           <Text variant="titleMedium" accessibilityRole="header" style={styles.flex}>
@@ -43,7 +55,16 @@ export function PickerModal({ visible, title, onDismiss, children }: PickerModal
             </Text>
           </Pressable>
         </View>
-        <View style={[styles.flex, { padding: theme.space.lg, gap: theme.space.md }]}>
+        <View
+          style={[
+            styles.flex,
+            {
+              padding: theme.space.lg,
+              gap: theme.space.md,
+              paddingBottom: theme.space.lg + insets.bottom,
+            },
+          ]}
+        >
           {children}
         </View>
       </KeyboardAvoidingView>
