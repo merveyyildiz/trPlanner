@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import DateTimePicker, {
   DateTimePickerAndroid,
-  type DateTimePickerEvent,
+  type DateTimePickerChangeEvent,
 } from '@react-native-community/datetimepicker';
 import type { City } from '@trplanner/shared';
 import {
@@ -138,8 +138,9 @@ function DateCard({
   const hasError = error !== undefined && error.length > 0;
   const [iosOpen, setIosOpen] = useState(false);
 
-  const onPicked = (event: DateTimePickerEvent, date?: Date): void => {
-    if (event.type === 'set' && date !== undefined) onChange(toIsoDate(date));
+  // onValueChange only fires for a real selection; dismissing the dialog changes nothing.
+  const onPicked = (_event: DateTimePickerChangeEvent, date: Date): void => {
+    onChange(toIsoDate(date));
   };
 
   const openPicker = (): void => {
@@ -149,7 +150,7 @@ function DateCard({
         value: start,
         mode: 'date',
         minimumDate,
-        onChange: onPicked,
+        onValueChange: onPicked,
       });
     } else {
       setIosOpen((open) => !open);
@@ -198,7 +199,7 @@ function DateCard({
           mode="date"
           display="inline"
           minimumDate={minimumDate}
-          onChange={onPicked}
+          onValueChange={onPicked}
         />
       ) : null}
       {hasError ? (
