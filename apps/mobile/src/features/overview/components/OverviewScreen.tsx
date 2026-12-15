@@ -125,7 +125,7 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
 
   if (loading || data.loading) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+      <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
         <PageHeader title="..." subtitle="Genel Bakış" onBack={goBack} />
         <Screen edges={['left', 'right']}>
           <OverviewSkeleton />
@@ -135,7 +135,7 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
   }
   if (error !== null) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+      <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
         <PageHeader title="Hata" subtitle="Genel Bakış" onBack={goBack} />
         <Screen edges={['left', 'right']}>
           <ErrorState
@@ -150,7 +150,7 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
   }
   if (trip === null || header === null || next === null) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+      <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
         <PageHeader title="Bulunamadı" onBack={goBack} />
         <Screen edges={['left', 'right']}>
           <EmptyState
@@ -197,7 +197,7 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+    <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
       <PageHeader title={trip.name} subtitle="Genel Bakış" onBack={goBack} />
       <Screen scroll edges={['left', 'right', 'bottom']}>
         <HeaderBlock header={header} />

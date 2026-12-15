@@ -2,15 +2,16 @@ import { StyleSheet, View } from 'react-native';
 import { useGlobalSearchParams, useRouter } from 'expo-router';
 
 import { useTripDetail } from '@/features/trips/use-trips';
-import { PageHeader, Text } from '@/ui';
+import { PageHeader, Text, useTheme } from '@/ui';
 
 export default function PlacesScreen() {
   const { tripId } = useGlobalSearchParams<{ tripId: string }>();
   const router = useRouter();
   const { trip } = useTripDetail(tripId);
+  const theme = useTheme();
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
       <PageHeader
         title={trip?.name ?? 'Seyahat'}
         subtitle="Yerler"
@@ -28,7 +29,6 @@ export default function PlacesScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   content: {
     flex: 1,

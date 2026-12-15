@@ -70,7 +70,6 @@ function NoteCardBase({
         {
           borderRadius: theme.radius.lg,
           borderColor: theme.color.border,
-          backgroundColor: theme.color.surfaceRaised,
         },
       ]}
     >

@@ -13,7 +13,10 @@ function ThemedRoot() {
     <>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.color.bg } }}
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.color.surfaceRaised },
+        }}
       >
         <Stack.Screen name="index" />
         {/* Temporary ADR 0011 spike: outside the auth guard so a release build can open it via deep link without an API. */}

@@ -50,7 +50,7 @@ function WebNotice({ tripId }: { tripId: string }) {
   const router = useRouter();
   const { trip } = useTripDetail(tripId);
   return (
-    <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+    <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
       <PageHeader
         title={trip?.name ?? 'Seyahat'}
         subtitle="Belgeler"
@@ -97,7 +97,7 @@ function DocumentsList({ tripId, initialLinkKey }: DocumentsScreenProps) {
 
   if (loading && documents.length === 0) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+      <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
         {header}
         <View testID="documents-loading" style={{ padding: theme.space.lg, gap: theme.space.md }}>
           <Skeleton shape="rect" height={64} />
@@ -109,7 +109,7 @@ function DocumentsList({ tripId, initialLinkKey }: DocumentsScreenProps) {
   }
   if (error !== null) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+      <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
         {header}
         <ErrorState
           title="Okunamadı"
@@ -138,7 +138,13 @@ function DocumentsList({ tripId, initialLinkKey }: DocumentsScreenProps) {
   };
 
   const listHeader = (
-    <View style={{ paddingHorizontal: theme.space.lg, gap: theme.space.sm }}>
+    <View
+      style={{
+        paddingHorizontal: theme.space.lg,
+        paddingTop: theme.space.lg,
+        gap: theme.space.sm,
+      }}
+    >
       <Text
         variant="labelLarge"
         tone={nearlyFull ? 'warning' : 'textMuted'}
@@ -179,7 +185,7 @@ function DocumentsList({ tripId, initialLinkKey }: DocumentsScreenProps) {
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+    <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
       {header}
 
       {firstUse ? (

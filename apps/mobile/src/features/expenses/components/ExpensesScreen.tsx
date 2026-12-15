@@ -125,7 +125,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
 
   if (loading && summary === null) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+      <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
         <PageHeader title={trip?.name ?? '...'} subtitle="Harcamalar" onBack={goBack} />
         <View testID="expenses-loading" style={{ padding: theme.space.lg, gap: theme.space.lg }}>
           <Skeleton shape="rect" height={56} />
@@ -137,7 +137,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
   }
   if (error !== null || summary === null) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+      <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
         <PageHeader title={trip?.name ?? 'Seyahat'} subtitle="Harcamalar" onBack={goBack} />
         <ErrorState
           title="Okunamadı"
@@ -285,7 +285,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.color.bg }]}>
+    <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
       <PageHeader title={trip?.name ?? 'Seyahat'} subtitle="Harcamalar" onBack={goBack} />
 
       {firstUse ? (
@@ -454,7 +454,7 @@ function GroupHeader({ group }: { group: ExpenseGroup }) {
           paddingHorizontal: theme.space.lg,
           paddingVertical: theme.space.sm,
           gap: theme.space.sm,
-          backgroundColor: theme.color.bg,
+          backgroundColor: theme.color.surfaceRaised,
           borderBottomColor: theme.color.border,
         },
       ]}

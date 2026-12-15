@@ -34,7 +34,7 @@ export default function TripTabsLayout() {
         tabBarActiveTintColor: theme.color.accent,
         tabBarInactiveTintColor: theme.color.textMuted,
         tabBarStyle: {
-          backgroundColor: theme.color.bg,
+          backgroundColor: theme.color.surfaceRaised,
           borderTopColor: theme.color.border,
           ...(Platform.OS === 'web' ? { height: 64 } : {}),
         },
@@ -46,7 +46,7 @@ export default function TripTabsLayout() {
           letterSpacing: theme.type.labelMedium.letterSpacing,
           ...(Platform.OS === 'web' ? { lineHeight: 16, minHeight: 16 } : {}),
         },
-        sceneStyle: { backgroundColor: '#ffffff' },
+        sceneStyle: { backgroundColor: theme.color.surfaceRaised },
       }}
     >
       <Tabs.Screen

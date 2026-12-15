@@ -82,7 +82,7 @@ export default function TripListScreen() {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <PageHeader
         title="Seyahatlerim"
@@ -99,7 +99,6 @@ export default function TripListScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   list: {
     flexGrow: 1,

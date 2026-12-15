@@ -22,7 +22,9 @@ export function Card({ children, elevated = false, onPress, accessibilityLabel }
       padding: theme.space.lg,
       borderRadius: theme.radius.lg,
       borderColor: theme.color.border,
-      backgroundColor: elevated ? theme.color.surfaceRaised : theme.color.surface,
+      // Flat cards share the page background and are told apart by their border, like the
+      // Genel Bakış rows; only an elevated card is lifted onto a raised surface.
+      backgroundColor: elevated ? theme.color.surfaceRaised : 'transparent',
     },
     elevated ? theme.elevation.md : theme.elevation.none,
   ];
@@ -48,7 +50,8 @@ export function Card({ children, elevated = false, onPress, accessibilityLabel }
 }
 
 const styles = StyleSheet.create({
+  // Same 1px border as the Genel Bakış rows and note cards; a hairline reads as a faint shadow.
   base: {
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
 });

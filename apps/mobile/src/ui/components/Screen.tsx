@@ -28,7 +28,10 @@ export function Screen({ children, title, scroll = false, edges = DEFAULT_EDGES 
   const padding = { padding: theme.space.lg, gap: theme.space.lg };
 
   return (
-    <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: theme.color.bg }]}>
+    <SafeAreaView
+      edges={edges}
+      style={[styles.fill, { backgroundColor: theme.color.surfaceRaised }]}
+    >
       {/* iOS needs padding to lift content over the keyboard; Android resizes the window itself. */}
       <KeyboardAvoidingView
         style={styles.fill}

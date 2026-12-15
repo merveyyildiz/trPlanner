@@ -141,7 +141,7 @@ export function ItemFormModal({
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.flex, { backgroundColor: theme.color.bg }]}
+        style={[styles.flex, { backgroundColor: theme.color.surfaceRaised }]}
       >
         <View
           style={[

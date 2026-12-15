@@ -78,7 +78,6 @@ export function OverviewRow({
             minHeight: 56,
             borderRadius: theme.radius.lg,
             borderColor: theme.color.border,
-            backgroundColor: theme.color.surfaceRaised,
             paddingHorizontal: theme.space.md,
             gap: theme.space.md,
           },

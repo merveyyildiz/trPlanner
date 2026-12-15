@@ -94,7 +94,7 @@ function CityPickerModal({ title, destinations, sameAs, onPick, onClose }: Picke
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={[styles.flex, { backgroundColor: theme.color.bg }]}>
+      <View style={[styles.flex, { backgroundColor: theme.color.surfaceRaised }]}>
         <View
           style={[
             styles.header,

@@ -3,14 +3,8 @@ import { useRouter } from 'expo-router';
 import { ArrowLeft, type LucideIcon } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useTheme } from '../theme';
 import { Text } from './Text';
-
-const S = {
-  primary: '#ae3026',
-  tealContainer: '#00ae9c',
-  onSurfaceVariant: '#59413e',
-  surface: '#fff8f7',
-} as const;
 
 export type PageHeaderProps = {
   title: string;
@@ -30,11 +24,21 @@ export function PageHeader({
   onRightPress,
 }: PageHeaderProps) {
   const router = useRouter();
+  const theme = useTheme();
   // Edge-to-edge Android and notched iPhones draw under the status bar; pad the header by it.
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.header, { height: 64 + insets.top, paddingTop: insets.top }]}>
+    <View
+      style={[
+        styles.header,
+        {
+          height: 64 + insets.top,
+          paddingTop: insets.top,
+          borderBottomColor: theme.color.border,
+        },
+      ]}
+    >
       {showBack ? (
         <Pressable
           onPress={onBack ?? (() => router.back())}
@@ -43,19 +47,19 @@ export function PageHeader({
           accessibilityLabel="Geri"
           accessibilityRole="button"
         >
-          <ArrowLeft size={24} color={S.primary} />
+          <ArrowLeft size={24} color={theme.color.accent} />
         </Pressable>
       ) : (
         <View style={styles.headerBtn} />
       )}
       <View style={styles.titleGroup}>
-        <Text variant="titleMedium" style={styles.title}>
+        <Text variant="titleMedium" style={[styles.title, { color: theme.color.accent }]}>
           {title}
         </Text>
         {subtitle ? (
           <View style={styles.subtitleRow}>
-            <View style={styles.subtitleDot} />
-            <Text variant="labelSmall" style={styles.subtitle}>
+            <View style={[styles.subtitleDot, { backgroundColor: theme.color.teal }]} />
+            <Text variant="labelSmall" style={{ color: theme.color.textMuted }}>
               {subtitle}
             </Text>
           </View>
@@ -63,7 +67,7 @@ export function PageHeader({
       </View>
       {RightIcon && onRightPress ? (
         <Pressable onPress={onRightPress} style={styles.headerBtn} hitSlop={8}>
-          <RightIcon size={24} color={S.onSurfaceVariant} />
+          <RightIcon size={24} color={theme.color.textMuted} />
         </Pressable>
       ) : (
         <View style={styles.headerBtn} />
@@ -79,7 +83,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     height: 64,
-    backgroundColor: S.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerBtn: {
     width: 40,
@@ -93,7 +97,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    color: S.primary,
     fontWeight: '700',
   },
   subtitleRow: {
@@ -105,9 +108,5 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: S.tealContainer,
-  },
-  subtitle: {
-    color: S.onSurfaceVariant,
   },
 });
