@@ -70,8 +70,8 @@ src/
 - Wrap the app in `GestureHandlerRootView`. Use Gesture Handler v2 API (`Gesture.Pan()` etc.).
 - Drag-to-reorder inside a scroll view: long-press to activate (so normal scroll still works),
   auto-scroll near edges, haptic on pickup/drop (`expo-haptics`), and a clear drop indicator.
-- Nested scrolling (bottom sheet over map, list inside sheet) → use `@gorhom/bottom-sheet`'s
-  scrollables (`BottomSheetFlatList`/FlashList integration).
+- Modal sheets are a plain RN `Modal` (ADR 0025): `@gorhom/bottom-sheet` was removed because its
+  modal never mounted on Android. A draggable map sheet (Phase 6) needs its own decision.
 - Respect reduce motion (`useReducedMotion` from Reanimated).
 
 ## Keyboard & forms

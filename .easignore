@@ -1,0 +1,44 @@
+# Mirrors .gitignore (an .easignore replaces it for EAS uploads) plus pnpm's skill symlink,
+# which Windows cannot recreate in EAS's temp clone (EPERM).
+/.claude/skills/expo-sqlite
+
+# dependencies
+node_modules/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+# contains a plaintext API key today — keep out of git (see README "Setup")
+.mcp.json
+
+# Claude Code local-only settings
+.claude/settings.local.json
+
+# build output
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Expo / React Native
+.expo/
+apps/mobile/android/
+apps/mobile/ios/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# pnpm
+.pnpm-store/
+
+# Playwright MCP screenshots & snapshots
+.playwright-mcp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

@@ -23,6 +23,17 @@
       "bundler": "metro",
       "output": "single"
     },
-    "plugins": ["expo-router", "expo-sqlite", "expo-notifications"]
+    "plugins": ["expo-router", "expo-sqlite", "expo-notifications"],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "3e922c59-2498-4d2d-b2b8-861e48948876"
+      }
+    },
+    "owner": "merveyildizzz41"
   }
 }

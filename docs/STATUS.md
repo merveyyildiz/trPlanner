@@ -71,32 +71,33 @@ Phase 6 items that Phase 7 cannot do and that move to Phase 6: linking a meal to
 
 ## Decisions
 
-| ADR                                                      | Title                           | Status                          |
-| -------------------------------------------------------- | ------------------------------- | ------------------------------- |
-| [0001](decisions/0001-proposed-stack.md)                 | Technology stack                | Accepted                        |
-| [0002](decisions/0002-domain-schema-v1.md)               | Domain schema v1                | Accepted                        |
-| [0003](decisions/0003-sync-protocol-v1.md)               | Sync protocol v1                | Accepted                        |
-| [0004](decisions/0004-date-library-dst.md)               | Date library + DST policy       | Accepted                        |
-| [0005](decisions/0005-auth-strategy.md)                  | Auth strategy                   | Accepted                        |
-| [0006](decisions/0006-sqlite-migration-strategy.md)      | SQLite migration strategy       | Accepted                        |
-| [0007](decisions/0007-fractional-index-library.md)       | Fractional index library        | Accepted                        |
-| [0008](decisions/0008-conflict-ux.md)                    | Conflict resolution UX          | Accepted                        |
-| [0009](decisions/0009-tombstone-retention.md)            | Tombstone retention             | Accepted                        |
-| [0010](decisions/0010-outbox-coalescing.md)              | Outbox coalescing               | Accepted                        |
-| [0011](decisions/0011-drag-and-drop-library.md)          | Drag-and-drop reorder           | Accepted (device perf deferred) |
-| [0012](decisions/0012-itinerary-items-schema.md)         | Itinerary items schema          | Accepted                        |
-| [0013](decisions/0013-timezone-from-destination-city.md) | Timezone from destination city  | Accepted                        |
-| [0014](decisions/0014-places-search-provider.md)         | Places search provider          | Accepted                        |
-| [0015](decisions/0015-places-schema.md)                  | Places schema                   | Accepted                        |
-| [0016](decisions/0016-transport-form-and-endpoints.md)   | Transport form and endpoints    | Accepted                        |
-| [0017](decisions/0017-notes-format-and-targets.md)       | Notes format and targets        | Accepted (amended 2026-12-13)   |
-| [0018](decisions/0018-transport-stays-meals-schema.md)   | Transport, stays, meals schema  | Accepted (refines ADR 0002)     |
-| [0019](decisions/0019-e2e-with-playwright-mcp.md)        | E2E with Playwright MCP         | Accepted (changes ADR 0001)     |
-| [0020](decisions/0020-reminders-platform.md)             | Reminders platform              | Accepted                        |
-| [0021](decisions/0021-reminders-schema.md)               | Reminders schema                | Accepted                        |
-| [0022](decisions/0022-reminder-defaults-and-content.md)  | Reminder defaults and content   | Accepted                        |
-| [0023](decisions/0023-expenses.md)                       | Expenses, budgets, money input  | Accepted                        |
-| [0024](decisions/0024-documents-device-only.md)          | Documents stored on device only | Accepted                        |
+| ADR                                                      | Title                              | Status                          |
+| -------------------------------------------------------- | ---------------------------------- | ------------------------------- |
+| [0001](decisions/0001-proposed-stack.md)                 | Technology stack                   | Accepted                        |
+| [0002](decisions/0002-domain-schema-v1.md)               | Domain schema v1                   | Accepted                        |
+| [0003](decisions/0003-sync-protocol-v1.md)               | Sync protocol v1                   | Accepted                        |
+| [0004](decisions/0004-date-library-dst.md)               | Date library + DST policy          | Accepted                        |
+| [0005](decisions/0005-auth-strategy.md)                  | Auth strategy                      | Accepted                        |
+| [0006](decisions/0006-sqlite-migration-strategy.md)      | SQLite migration strategy          | Accepted                        |
+| [0007](decisions/0007-fractional-index-library.md)       | Fractional index library           | Accepted                        |
+| [0008](decisions/0008-conflict-ux.md)                    | Conflict resolution UX             | Accepted                        |
+| [0009](decisions/0009-tombstone-retention.md)            | Tombstone retention                | Accepted                        |
+| [0010](decisions/0010-outbox-coalescing.md)              | Outbox coalescing                  | Accepted                        |
+| [0011](decisions/0011-drag-and-drop-library.md)          | Drag-and-drop reorder              | Accepted (device perf deferred) |
+| [0012](decisions/0012-itinerary-items-schema.md)         | Itinerary items schema             | Accepted                        |
+| [0013](decisions/0013-timezone-from-destination-city.md) | Timezone from destination city     | Accepted                        |
+| [0014](decisions/0014-places-search-provider.md)         | Places search provider             | Accepted                        |
+| [0015](decisions/0015-places-schema.md)                  | Places schema                      | Accepted                        |
+| [0016](decisions/0016-transport-form-and-endpoints.md)   | Transport form and endpoints       | Accepted                        |
+| [0017](decisions/0017-notes-format-and-targets.md)       | Notes format and targets           | Accepted (amended 2026-12-13)   |
+| [0018](decisions/0018-transport-stays-meals-schema.md)   | Transport, stays, meals schema     | Accepted (refines ADR 0002)     |
+| [0019](decisions/0019-e2e-with-playwright-mcp.md)        | E2E with Playwright MCP            | Accepted (changes ADR 0001)     |
+| [0020](decisions/0020-reminders-platform.md)             | Reminders platform                 | Accepted                        |
+| [0021](decisions/0021-reminders-schema.md)               | Reminders schema                   | Accepted                        |
+| [0022](decisions/0022-reminder-defaults-and-content.md)  | Reminder defaults and content      | Accepted                        |
+| [0023](decisions/0023-expenses.md)                       | Expenses, budgets, money input     | Accepted                        |
+| [0024](decisions/0024-documents-device-only.md)          | Documents stored on device only    | Accepted                        |
+| [0025](decisions/0025-sheet-uses-rn-modal.md)            | Sheets are an RN Modal, not gorhom | Accepted                        |
 
 ## Deferred
 

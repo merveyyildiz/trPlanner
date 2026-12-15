@@ -1,7 +1,18 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, StyleSheet } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ThemeProvider, useTheme } from '../theme';
+import { useTheme } from '../theme';
 import { Text } from './Text';
 
 export type SheetProps = {
@@ -11,7 +22,7 @@ export type SheetProps = {
   children: ReactNode;
 };
 
-// Web fallback: a simple centered modal since @gorhom/bottom-sheet is native-only.
+// Web: a centered modal; the native sheet slides up from the bottom.
 function WebSheet({ visible, onDismiss, title, children }: SheetProps) {
   const theme = useTheme();
   return (
@@ -57,73 +68,127 @@ const webStyles = StyleSheet.create({
   },
 });
 
-// Native: full @gorhom/bottom-sheet experience.
+// Native: a plain RN Modal that slides up. @gorhom/bottom-sheet's BottomSheetModal silently failed
+// to mount its content on Android with the current RN/reanimated/gesture-handler stack (ADR 0025);
+// Modal is the same mechanism the forms and dialogs already rely on, and it keeps React context.
 function NativeSheet({ visible, onDismiss, title, children }: SheetProps) {
-  const BottomSheet = require('@gorhom/bottom-sheet');
-
-  const Reanimated = require('react-native-reanimated');
-
   const theme = useTheme();
-  const reduceMotion = Reanimated.useReducedMotion();
-  const ref = useRef<InstanceType<typeof BottomSheet.BottomSheetModal>>(null);
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const [mounted, setMounted] = useState(visible);
+  const progress = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  const reduceMotion = useRef(false);
 
-  const spring = BottomSheet.useBottomSheetSpringConfigs(theme.sheetSpring);
-  const instant = BottomSheet.useBottomSheetTimingConfigs({ duration: 0 });
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (active) reduceMotion.current = enabled;
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (visible) {
-      ref.current?.present();
-    } else {
-      ref.current?.dismiss();
+      setMounted(true);
     }
-  }, [visible]);
+    const animation = Animated.timing(progress, {
+      toValue: visible ? 1 : 0,
+      duration: reduceMotion.current ? 0 : visible ? theme.duration.slow : theme.duration.normal,
+      easing: visible ? theme.easing.enter : theme.easing.exit,
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      // Unmount only once the exit animation really ended; an interrupted one means it reopened.
+      if (finished && !visible) setMounted(false);
+    });
+    return () => animation.stop();
+  }, [visible, progress, theme]);
 
-  const renderBackdrop = useCallback(
-    (props: Record<string, unknown>) => (
-      <BottomSheet.BottomSheetBackdrop
-        {...props}
-        appearsOnIndex={0}
-        disappearsOnIndex={-1}
-        pressBehavior="close"
-        accessibilityLabel="Close sheet"
-        accessibilityRole="button"
-      />
-    ),
-    [],
-  );
+  if (!mounted) {
+    return null;
+  }
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [windowHeight, 0],
+  });
 
   return (
-    <BottomSheet.BottomSheetModal
-      ref={ref}
-      onDismiss={onDismiss}
-      backdropComponent={renderBackdrop}
-      animationConfigs={reduceMotion ? instant : spring}
-      backgroundStyle={{
-        backgroundColor: theme.color.surfaceRaised,
-        borderTopLeftRadius: theme.radius.lg,
-        borderTopRightRadius: theme.radius.lg,
-      }}
-      handleIndicatorStyle={{ backgroundColor: theme.color.border }}
-    >
-      <BottomSheet.BottomSheetView
-        style={{
-          paddingHorizontal: theme.space.lg,
-          paddingBottom: theme.space.xxl,
-          gap: theme.space.md,
-        }}
-      >
-        <ThemeProvider scheme={theme.scheme}>
-          {title !== undefined ? (
-            <Text variant="displaySmall" accessibilityRole="header">
-              {title}
-            </Text>
-          ) : null}
-          {children}
-        </ThemeProvider>
-      </BottomSheet.BottomSheetView>
-    </BottomSheet.BottomSheetModal>
+    <Modal transparent animationType="none" statusBarTranslucent onRequestClose={onDismiss}>
+      <View style={nativeStyles.root}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: theme.color.overlay, opacity: progress },
+          ]}
+        >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={onDismiss}
+            accessibilityRole="button"
+            accessibilityLabel="Close sheet"
+          />
+        </Animated.View>
+        <Animated.View
+          accessibilityViewIsModal
+          style={[
+            nativeStyles.panel,
+            {
+              maxHeight: windowHeight * 0.9,
+              backgroundColor: theme.color.surfaceRaised,
+              borderTopLeftRadius: theme.radius.lg,
+              borderTopRightRadius: theme.radius.lg,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
+          <View
+            style={[nativeStyles.handle, { backgroundColor: theme.color.border }]}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+          <ScrollView
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: theme.space.lg,
+              paddingBottom: theme.space.xxl + insets.bottom,
+              gap: theme.space.md,
+            }}
+          >
+            {title !== undefined ? (
+              <Text variant="displaySmall" accessibilityRole="header">
+                {title}
+              </Text>
+            ) : null}
+            {children}
+          </ScrollView>
+        </Animated.View>
+      </View>
+    </Modal>
   );
 }
+
+const nativeStyles = StyleSheet.create({
+  root: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  panel: {
+    width: '100%',
+    overflow: 'hidden',
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    marginTop: 8,
+    marginBottom: 12,
+  },
+});
 
 export function Sheet(props: SheetProps) {
   if (Platform.OS === 'web') {

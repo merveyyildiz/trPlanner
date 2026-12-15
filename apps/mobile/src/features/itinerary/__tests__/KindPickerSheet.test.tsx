@@ -4,7 +4,7 @@ import { ThemeProvider } from '@/ui/theme';
 
 import { KindPickerSheet } from '../components/KindPickerSheet';
 
-// The native sheet needs the gorhom runtime; behaviour under test is what the sheet contains.
+// The native sheet is a native Modal with animation; behaviour under test is what the sheet contains.
 jest.mock('@/ui/components/Sheet', () => {
   const { View, Text } = require('react-native');
   return {

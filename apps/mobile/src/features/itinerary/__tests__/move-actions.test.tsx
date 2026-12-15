@@ -19,7 +19,7 @@ import { neighboursOf } from '../timeline-model';
 jest.mock('expo-crypto', () => ({
   randomUUID: (): string => require('node:crypto').randomUUID(),
 }));
-// The native sheet needs the gorhom runtime; behaviour under test is what the sheet contains.
+// The native sheet is a native Modal with animation; behaviour under test is what the sheet contains.
 jest.mock('@/ui/components/Sheet', () => {
   const { View, Text } = require('react-native');
   return {

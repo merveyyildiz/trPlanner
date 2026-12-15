@@ -1,6 +1,6 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true
@@ -9,3 +9,7 @@ minimumReleaseAgeExclude:
 permissions:
   expo-sqlite:
     skills: true
+
+overrides:
+  # Keep one @types/react; 19.3.4 is newer than the minimumReleaseAge window EAS enforces.
+  '@types/react': 19.3.3
