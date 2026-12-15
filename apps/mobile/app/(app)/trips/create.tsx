@@ -28,38 +28,57 @@ import {
 import { createTrip, updateTrip, ValidationError } from '@/features/trips/trip-operations';
 import { parseIsoDate, pickerStartDate, toIsoDate } from '@/features/trips/date-picker';
 import { useTripDetail } from '@/features/trips/use-trips';
-import { Banner, EmptyState, ErrorState, PressableScale, Screen, Skeleton, Text } from '@/ui';
+import {
+  Banner,
+  EmptyState,
+  ErrorState,
+  PressableScale,
+  Screen,
+  Skeleton,
+  Text,
+  useTheme,
+} from '@/ui';
+import type { Theme } from '@/ui';
 
-// ── Stitch design tokens (from Tailwind config) ──
-const S = {
-  coral: '#ff6b5b',
-  primary: '#ae3026',
-  teal: '#006b5f',
-  tealContainer: '#00ae9c',
-  onSurface: '#1a1c1c',
-  onSurfaceVariant: '#59413e',
-  outline: '#8c716d',
-  outlineVariant: '#e0bfba',
-  surfaceLowest: '#ffffff',
-  surfaceHighest: '#e2e2e2',
-  error: '#ba1a1a',
-  radiusXl: 12,
-  radiusFull: 9999,
-  shadow: {
-    shadowColor: '#1E2A4A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.06,
-    shadowRadius: 24,
-    elevation: 3,
-  },
-  coralShadow: {
-    shadowColor: '#ff6b5b',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    elevation: 6,
-  },
-} as const;
+// Stitch design tokens, now derived from the app theme so the screen follows light and dark mode.
+function stitchTokens(theme: Theme) {
+  const c = theme.color;
+  return {
+    coral: c.accentDecor,
+    primary: c.accent,
+    teal: c.teal,
+    tealContainer: c.teal,
+    onSurface: c.text,
+    onSurfaceVariant: c.textMuted,
+    outline: c.outline,
+    outlineVariant: c.border,
+    surfaceLowest: c.surface,
+    surfaceHighest: c.border,
+    error: c.danger,
+    onCoral: c.accentText,
+    radiusXl: 12,
+    radiusFull: 9999,
+    shadow: {
+      shadowColor: '#1E2A4A',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.06,
+      shadowRadius: 24,
+      elevation: 3,
+    },
+    coralShadow: {
+      shadowColor: '#ff6b5b',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.35,
+      shadowRadius: 18,
+      elevation: 6,
+    },
+  } as const;
+}
+
+function useStitch() {
+  const theme = useTheme();
+  return useMemo(() => stitchTokens(theme), [theme]);
+}
 
 // RN Web passes unknown props/styles to the DOM, so we can set web-only attributes this way.
 const noOutline = { outlineStyle: 'none' } as Record<string, string>;
@@ -70,6 +89,7 @@ const noOutline = { outlineStyle: 'none' } as Record<string, string>;
  * use an uncontrolled input (defaultValue) with DOM event listeners and ref-based sync.
  */
 function WebDateInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const S = useStitch();
   const ref = useRef<HTMLInputElement | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -135,6 +155,7 @@ function DateCard({
   fallbackDate?: string | null;
   minimumDate?: Date;
 }) {
+  const S = useStitch();
   const hasError = error !== undefined && error.length > 0;
   const [iosOpen, setIosOpen] = useState(false);
 
@@ -168,7 +189,7 @@ function DateCard({
         },
       ]}
     >
-      <Text style={styles.dateLabel}>{label}</Text>
+      <Text style={[styles.dateLabel, { color: S.outline }]}>{label}</Text>
       <View style={styles.dateCardRow}>
         {Platform.OS === 'web' ? (
           <WebDateInput value={value} onChange={onChange} />
@@ -242,6 +263,7 @@ function StitchInput({
   returnKeyType?: 'next' | 'done';
   maxLength?: number;
 }) {
+  const S = useStitch();
   const hasError = error !== undefined && error.length > 0;
   const borderColor = hasError ? S.error : S.surfaceHighest;
 
@@ -281,6 +303,7 @@ function StitchInput({
 const EMPTY_FORM: TripFormValues = { name: '', startDate: '', endDate: '', city: null };
 
 export default function CreateTripScreen() {
+  const S = useStitch();
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const editingId = typeof tripId === 'string' ? tripId : null;
   const router = useRouter();
@@ -447,7 +470,13 @@ export default function CreateTripScreen() {
               <Text variant="labelMedium" style={{ color: S.onSurface, fontWeight: '600' }}>
                 Nereye?
               </Text>
-              <View style={[styles.selectedCity, S.shadow]}>
+              <View
+                style={[
+                  styles.selectedCity,
+                  S.shadow,
+                  { borderColor: S.surfaceHighest, backgroundColor: S.surfaceLowest },
+                ]}
+              >
                 <MapPin size={18} color={S.coral} />
                 <Text variant="bodyMedium" style={{ color: S.onSurface, flex: 1 }}>
                   {values.city.name} · {values.city.countryCode}
@@ -493,7 +522,10 @@ export default function CreateTripScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${city.name}, ${city.countryCode}`}
                   onPress={() => chooseCity(city)}
-                  style={styles.cityOption}
+                  style={[
+                    styles.cityOption,
+                    { borderColor: S.surfaceHighest, backgroundColor: S.surfaceLowest },
+                  ]}
                 >
                   <Text variant="bodyMedium" style={{ color: S.onSurface, flex: 1 }}>
                     {city.name}
@@ -553,10 +585,10 @@ export default function CreateTripScreen() {
             onPress={() => void save()}
             style={[styles.ctaButton, S.coralShadow, { backgroundColor: S.coral }]}
           >
-            <Text variant="labelLarge" style={styles.ctaText}>
+            <Text variant="labelLarge" style={[styles.ctaText, { color: S.onCoral }]}>
               {editingId !== null ? 'Kaydet' : 'Seyahat oluştur'}
             </Text>
-            <Rocket size={20} color="#ffffff" />
+            <Rocket size={20} color={S.onCoral} />
           </PressableScale>
         </View>
       </View>
@@ -632,7 +664,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
-    color: '#8c716d',
   },
   dateCardRow: {
     flexDirection: 'row',
@@ -656,8 +687,6 @@ const styles = StyleSheet.create({
     paddingLeft: 16,
     borderWidth: 1,
     borderRadius: 12,
-    borderColor: S.surfaceHighest,
-    backgroundColor: S.surfaceLowest,
   },
   changeCity: {
     minHeight: 44,
@@ -674,8 +703,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: S.surfaceHighest,
-    backgroundColor: S.surfaceLowest,
   },
 
   /* CTA */
@@ -688,7 +715,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   ctaText: {
-    color: '#ffffff',
     fontWeight: '700',
     letterSpacing: 0.5,
   },

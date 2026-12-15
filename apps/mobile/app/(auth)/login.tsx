@@ -10,7 +10,7 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
@@ -27,21 +27,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { authErrorMessage } from '@/features/auth/auth-errors';
 import { loginFormSchema, type LoginFormValues } from '@/features/auth/schemas';
-import { Banner, Text } from '@/ui';
-
-const C = {
-  surface: '#FFF8F7',
-  surfaceLow: '#FFF0EE',
-  surfaceLowest: '#FFFFFF',
-  surfaceHigh: '#FFE2DE',
-  onSurface: '#251817',
-  onSurfaceVariant: '#59413E',
-  primary: '#AE3026',
-  onPrimary: '#FFFFFF',
-  outlineVariant: '#E0BFBA',
-  outline: '#8C716D',
-  riverTiber: '#BFEDE4',
-} as const;
+import { authColors, type AuthColors } from '@/features/auth/auth-colors';
+import { Banner, Text, useTheme } from '@/ui';
 
 function GoogleLogo() {
   return (
@@ -67,6 +54,7 @@ function GoogleLogo() {
 }
 
 function AppleLogo() {
+  const { C } = useAuthStyles();
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill={C.onSurface}>
       <Path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.89c.62-.75 1.04-1.8.92-2.89-.9.04-2 .6-2.64 1.36-.57.65-1.06 1.73-.93 2.78 1.01.08 2.03-.5 2.65-1.25z" />
@@ -75,6 +63,7 @@ function AppleLogo() {
 }
 
 export default function LoginScreen() {
+  const { C, styles } = useAuthStyles();
   const router = useRouter();
   const { login } = useAuth();
   const [apiError, setApiError] = useState<string | null>(null);
@@ -150,7 +139,7 @@ export default function LoginScreen() {
                       style={[
                         styles.inputRow,
                         {
-                          borderColor: errors.email ? '#BA1A1A' : C.outlineVariant + '80',
+                          borderColor: errors.email ? C.error : C.outlineVariant + '80',
                         },
                       ]}
                     >
@@ -192,7 +181,7 @@ export default function LoginScreen() {
                       style={[
                         styles.inputRow,
                         {
-                          borderColor: errors.password ? '#BA1A1A' : C.outlineVariant + '80',
+                          borderColor: errors.password ? C.error : C.outlineVariant + '80',
                         },
                       ]}
                     >
@@ -334,213 +323,222 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: C.surface,
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  mainContent: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 8,
-  },
-  bannerWrap: {
-    marginBottom: 16,
-  },
-  brandHeader: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  logoContainer: {
-    position: 'relative',
-    marginBottom: 12,
-  },
-  logoCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: C.surfaceLow,
-    borderWidth: 1,
-    borderColor: C.outlineVariant + '80',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: C.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    elevation: 6,
-  },
-  pinBadge: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: C.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: C.surfaceLowest,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  brandName: {
-    fontWeight: '800',
-    letterSpacing: -0.6,
-    marginBottom: 4,
-  },
-  subtitle: {
-    textAlign: 'center',
-    maxWidth: 260,
-  },
-  form: {
-    gap: 16,
-  },
-  fieldGroup: {
-    gap: 6,
-  },
-  label: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 13,
-    lineHeight: 18,
-    letterSpacing: 0.01,
-    fontWeight: '600',
-    paddingLeft: 4,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    backgroundColor: C.surfaceLow + 'B3',
-    overflow: 'hidden',
-  },
-  inputIcon: {
-    paddingLeft: 16,
-    justifyContent: 'center',
-  },
-  inputText: {
-    flex: 1,
-    height: 48,
-    paddingLeft: 12,
-    paddingRight: 16,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 14,
-    lineHeight: 22,
-  },
-  eyeButton: {
-    position: 'absolute',
-    right: 14,
-    padding: 4,
-  },
-  rememberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    paddingTop: 4,
-  },
-  rememberLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  checkbox: {
-    width: 16,
-    height: 16,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: C.outline,
-    backgroundColor: C.surfaceLowest,
-  },
-  rememberText: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  forgotLink: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
-  },
-  ctaButton: {
-    height: 48,
-    borderRadius: 9999,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 8,
-    shadowColor: C.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.32,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 16,
-    gap: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-  },
-  dividerLabel: {
-    textAlign: 'center',
-  },
-  socialRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  socialButton: {
-    flex: 1,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    shadowColor: '#1E2A4A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  socialLabel: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 20,
-    paddingHorizontal: 20,
-    borderTopWidth: 1,
-  },
-  footerLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    marginLeft: 4,
-  },
-});
+const makeStyles = (C: AuthColors) =>
+  StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: C.surface,
+    },
+    flex: {
+      flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
+    },
+    mainContent: {
+      flex: 1,
+      justifyContent: 'center',
+      paddingHorizontal: 20,
+      paddingBottom: 8,
+    },
+    bannerWrap: {
+      marginBottom: 16,
+    },
+    brandHeader: {
+      alignItems: 'center',
+      marginBottom: 24,
+    },
+    logoContainer: {
+      position: 'relative',
+      marginBottom: 12,
+    },
+    logoCircle: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: C.surfaceLow,
+      borderWidth: 1,
+      borderColor: C.outlineVariant + '80',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: C.primary,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.12,
+      shadowRadius: 20,
+      elevation: 6,
+    },
+    pinBadge: {
+      position: 'absolute',
+      bottom: -2,
+      right: -2,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: C.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: C.surfaceLowest,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+      elevation: 3,
+    },
+    brandName: {
+      fontWeight: '800',
+      letterSpacing: -0.6,
+      marginBottom: 4,
+    },
+    subtitle: {
+      textAlign: 'center',
+      maxWidth: 260,
+    },
+    form: {
+      gap: 16,
+    },
+    fieldGroup: {
+      gap: 6,
+    },
+    label: {
+      fontFamily: 'Inter_600SemiBold',
+      fontSize: 13,
+      lineHeight: 18,
+      letterSpacing: 0.01,
+      fontWeight: '600',
+      paddingLeft: 4,
+    },
+    inputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: 48,
+      borderRadius: 12,
+      borderWidth: 1,
+      backgroundColor: C.surfaceLow + 'B3',
+      overflow: 'hidden',
+    },
+    inputIcon: {
+      paddingLeft: 16,
+      justifyContent: 'center',
+    },
+    inputText: {
+      flex: 1,
+      height: 48,
+      paddingLeft: 12,
+      paddingRight: 16,
+      fontFamily: 'Inter_400Regular',
+      fontSize: 14,
+      lineHeight: 22,
+    },
+    eyeButton: {
+      position: 'absolute',
+      right: 14,
+      padding: 4,
+    },
+    rememberRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 4,
+      paddingTop: 4,
+    },
+    rememberLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    checkbox: {
+      width: 16,
+      height: 16,
+      borderRadius: 4,
+      borderWidth: 1.5,
+      borderColor: C.outline,
+      backgroundColor: C.surfaceLowest,
+    },
+    rememberText: {
+      fontFamily: 'Inter_400Regular',
+      fontSize: 12,
+      lineHeight: 18,
+    },
+    forgotLink: {
+      fontFamily: 'Inter_600SemiBold',
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '600',
+    },
+    ctaButton: {
+      height: 48,
+      borderRadius: 9999,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      marginTop: 8,
+      shadowColor: C.primary,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.32,
+      shadowRadius: 20,
+      elevation: 8,
+    },
+    dividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginVertical: 16,
+      gap: 12,
+    },
+    dividerLine: {
+      flex: 1,
+      height: StyleSheet.hairlineWidth,
+    },
+    dividerLabel: {
+      textAlign: 'center',
+    },
+    socialRow: {
+      flexDirection: 'row',
+      gap: 12,
+    },
+    socialButton: {
+      flex: 1,
+      height: 48,
+      borderRadius: 12,
+      borderWidth: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      shadowColor: '#1E2A4A',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.04,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    socialLabel: {
+      fontFamily: 'Inter_600SemiBold',
+      fontSize: 13,
+      lineHeight: 18,
+      fontWeight: '600',
+    },
+    footer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      paddingVertical: 20,
+      paddingHorizontal: 20,
+      borderTopWidth: 1,
+    },
+    footerLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      marginLeft: 4,
+    },
+  });
+
+function useAuthStyles() {
+  const theme = useTheme();
+  return useMemo(() => {
+    const C = authColors(theme);
+    return { C, styles: makeStyles(C) };
+  }, [theme]);
+}
