@@ -201,6 +201,22 @@ still fit at 200% text on a 320 pt screen (labels wrap to two lines, which the t
   - Tap → S4 edit. Long-press → nothing (actions are in `accessibilityActions`).
 - Within a group: `created_at` desc (plan order).
 
+#### S2.5 Planlanan ücretler (added 2026-12-15, user request)
+
+A price typed on a stay, activity, meal or transport leg (`Ücret`) used to be visible only on that
+record. The tab now lists them after the day groups (and after the category view) so a hotel price
+is not "lost". They are plans, not spending (ADR 0023 is unchanged):
+
+- Header `Planlanan ücretler`, a muted line that they are not part of the totals, and
+  `Henüz harcamaya dönmemiş: <per-currency sums>` (rows that already have a linked expense are
+  left out of that sum; currencies are never merged).
+- Row: category icon, title, section (`Konaklama`, `Gün 3 · …`, `Ulaşım`, `Fikirler`), amount.
+  The action `Harcama olarak ekle` opens S4 with the link set and the amount prefilled (the existing
+  `Planlanan ücretten dolduruldu…` note). Once an expense is linked the action becomes the label
+  `Harcama eklendi`.
+- Hidden while a filter chip is active. Nothing is stored twice: the rows are read from the same
+  item and stay records as the link picker.
+
 ### S3 Kategoriler view (category breakdown + per-category budgets)
 
 Top → bottom:

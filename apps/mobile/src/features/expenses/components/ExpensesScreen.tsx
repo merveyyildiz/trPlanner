@@ -30,7 +30,8 @@ import {
   spokenAmountList,
   type ExpenseGroup,
 } from '../expense-model';
-import { useLinkOptions } from '../link-options';
+import { useLinkOptions, type LinkOption } from '../link-options';
+import { buildPlannedCosts } from '../planned-costs';
 import { deleteExpense } from '../operations';
 import { expenseCategoryLabel, expenseTargetKey, expenseTargetOf, type Expense } from '../types';
 import { useConflictedExpenseIds, useExpenseSummary, usePendingExpenseIds } from '../use-expenses';
@@ -39,6 +40,7 @@ import { BudgetsModal } from './BudgetsModal';
 import { CategoryView } from './CategoryView';
 import { ExpenseFormModal } from './ExpenseFormModal';
 import { ExpenseRow } from './ExpenseRow';
+import { PlannedCosts } from './PlannedCosts';
 import { TotalsHeader } from './TotalsHeader';
 
 export type ExpensesFilter =
@@ -75,6 +77,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
         : null,
   );
   const [adding, setAdding] = useState(false);
+  const [addingFor, setAddingFor] = useState<LinkOption | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [budgetsOpen, setBudgetsOpen] = useState(false);
   const [budgetForm, setBudgetForm] = useState<BudgetFormMode | null>(null);
@@ -90,6 +93,17 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
         .map((day, index) => ({ date: day.date, index: index + 1 })),
     [days],
   );
+
+  // Planned costs (item / stay "Ücret") are read from the same records as the link options, so a
+  // price typed on a hotel shows here without a second copy of the data.
+  const planned = useMemo(() => {
+    const linked = new Set<string>();
+    for (const expense of summary?.expenses ?? []) {
+      const target = expenseTargetOf(expense);
+      if (target !== null) linked.add(expenseTargetKey(target));
+    }
+    return buildPlannedCosts(options, linked);
+  }, [options, summary]);
 
   const filtered = useMemo(() => {
     if (summary === null) return [];
@@ -135,7 +149,10 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
     );
   }
 
-  const firstUse = summary.expenses.length === 0 && summary.budgets.effective.length === 0;
+  const firstUse =
+    summary.expenses.length === 0 &&
+    summary.budgets.effective.length === 0 &&
+    planned.rows.length === 0;
   const noExpenses = summary.expenses.length === 0;
 
   const onRefresh = (): void => {
@@ -309,6 +326,11 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
               ) : null}
             </View>
           }
+          ListFooterComponent={
+            filter === null ? (
+              <PlannedCosts planned={planned} onAddExpense={setAddingFor} />
+            ) : undefined
+          }
           contentContainerStyle={{ paddingBottom: 96 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         />
@@ -327,6 +349,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
             onAddBudget={(category) => setBudgetForm({ kind: 'create', tripId, category })}
             onEditBudgets={() => setBudgetsOpen(true)}
           />
+          <PlannedCosts planned={planned} onAddExpense={setAddingFor} />
         </ScrollView>
       )}
 
@@ -371,6 +394,13 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
 
       {adding ? (
         <ExpenseFormModal mode={{ kind: 'create', tripId }} onClose={() => setAdding(false)} />
+      ) : null}
+      {addingFor !== null ? (
+        <ExpenseFormModal
+          mode={{ kind: 'create', tripId, link: addingFor.target }}
+          contextLabel={`${addingFor.title} için`}
+          onClose={() => setAddingFor(null)}
+        />
       ) : null}
       {editingId !== null ? (
         <ExpenseFormModal
