@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { CalendarDays, Compass, Lightbulb, Plus } from 'lucide-react-native';
 import { todayIn, type IanaZone } from '@trplanner/shared';
@@ -6,6 +7,7 @@ import { PressableScale, Text, useTheme, withOpacity } from '@/ui';
 import { formatDate, formatWeekday } from '@/features/trips/format';
 import type { TripDay } from '@/features/trips/trip-types';
 
+import { stripChipWidth } from '../strip-layout';
 import { zoneLine } from '../timeline-model';
 
 // Header, day strip and summary card around the timeline. They only present data the screen
@@ -97,7 +99,9 @@ function StripChip({
   active,
   onPress,
   icon,
+  width,
 }: {
+  width: number;
   label: string;
   caption: string;
   accessibilityLabel: string;
@@ -117,7 +121,7 @@ function StripChip({
         styles.stripChip,
         {
           minHeight: 68,
-          minWidth: 64,
+          width,
           borderRadius: theme.radius.xl,
           paddingHorizontal: theme.space.md,
           // `accent` (not the coral decor colour): white text on coral fails 4.5:1 at label size.
@@ -153,15 +157,20 @@ export function DayStrip({
   onSelectIdeas,
 }: DayStripProps) {
   const theme = useTheme();
+  const [rowWidth, setRowWidth] = useState(0);
+  // Ideas is a chip too, so a trip of three days has four.
+  const width = stripChipWidth(rowWidth, days.length + 1, theme.space.sm);
   return (
     <ScrollView
       horizontal
+      onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
       contentContainerStyle={{ gap: theme.space.sm, paddingVertical: theme.space.sm }}
     >
       <StripChip
         icon="ideas"
+        width={width}
         label="Fikirler"
         caption={String(ideasCount)}
         accessibilityLabel={`Fikirler, ${ideasCount} öğe`}
@@ -171,6 +180,7 @@ export function DayStrip({
       {days.map((day, index) => (
         <StripChip
           key={day.id}
+          width={width}
           label={`Gün ${index + 1}`}
           caption={formatDate(day.date, false)}
           accessibilityLabel={`Gün ${index + 1}, ${formatDate(day.date, false)}`}
