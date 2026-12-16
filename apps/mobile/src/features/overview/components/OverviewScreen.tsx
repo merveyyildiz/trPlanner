@@ -199,7 +199,8 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
   return (
     <View style={[styles.root, { backgroundColor: theme.color.surfaceRaised }]}>
       <PageHeader title={trip.name} subtitle="Genel Bakış" onBack={goBack} />
-      <Screen scroll edges={['left', 'right', 'bottom']}>
+      {/* The tab bar already clears the bottom inset; a bottom edge here would add a second gap. */}
+      <Screen scroll edges={['left', 'right']}>
         <HeaderBlock header={header} />
         <SyncIndicator />
 
