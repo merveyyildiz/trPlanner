@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 import {
+  LEGACY_REMINDER_CHANNEL_ID,
   REMINDER_CHANNEL_ID,
   type ExactAlarmState,
   type NotificationAdapter,
@@ -41,10 +42,14 @@ async function initializeOnce(): Promise<void> {
   if (Platform.OS === 'android') {
     // The channel must exist before the first permission prompt and before any schedule; only its
     // name and description can change later, so the id is chosen once.
+    await Notifications.deleteNotificationChannelAsync(LEGACY_REMINDER_CHANNEL_ID);
     await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
       name: 'Hatırlatmalar',
       description: 'Uçuş, rezervasyon ve giriş saatleri için hatırlatmalar',
       importance: Notifications.AndroidImportance.HIGH,
+      // No `sound` key on purpose: absent means the system default; a string is read as the file
+      // name of a custom sound and logs "not found in native app".
+      vibrationPattern: [0, 250, 250, 250],
     });
   }
 }
@@ -97,7 +102,12 @@ export const notificationAdapter: NotificationAdapter = {
     // Re-scheduling an existing identifier replaces it, so a crash mid-reconcile cannot duplicate.
     await Notifications.scheduleNotificationAsync({
       identifier: request.key,
-      content: { title: request.title, body: request.body, data: { ...request.data } },
+      content: {
+        title: request.title,
+        body: request.body,
+        data: { ...request.data },
+        sound: 'default',
+      },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(request.fireAt),
@@ -117,7 +127,7 @@ export const notificationAdapter: NotificationAdapter = {
     await notificationAdapter.initialize();
     await Notifications.scheduleNotificationAsync({
       identifier: `dev:test:${Date.now()}`,
-      content: { title: 'Test bildirimi', body: 'Bildirimler çalışıyor.' },
+      content: { title: 'Test bildirimi', body: 'Bildirimler çalışıyor.', sound: 'default' },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: Math.max(1, inSeconds),

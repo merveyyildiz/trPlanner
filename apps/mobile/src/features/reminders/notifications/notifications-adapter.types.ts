@@ -3,7 +3,10 @@
 
 /** Every notification this app schedules for a reminder has an identifier with this prefix. */
 export const REMINDER_KEY_PREFIX = 'rem:';
-export const REMINDER_CHANNEL_ID = 'reminders';
+// Android freezes a channel's sound and importance once it exists on the device, so a channel that
+// was created silent can only be fixed with a new id (v1 'reminders' had no sound).
+export const REMINDER_CHANNEL_ID = 'reminders-v2';
+export const LEGACY_REMINDER_CHANNEL_ID = 'reminders';
 
 export type PermissionState = 'undetermined' | 'granted' | 'denied' | 'unsupported';
 
