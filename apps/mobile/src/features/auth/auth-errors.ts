@@ -7,24 +7,24 @@ export type AuthAction = 'login' | 'register' | 'requestReset' | 'confirmReset';
 export function authErrorMessage(error: ApiError, action: AuthAction): string {
   switch (error.code) {
     case ErrorCode.AUTH_INVALID_CREDENTIALS:
-      return 'Invalid email or password.';
+      return 'E-posta veya şifre hatalı.';
     case ErrorCode.AUTH_EMAIL_EXISTS:
-      return 'An account with this email already exists.';
+      return 'Bu e-posta ile zaten bir hesap var.';
     case ErrorCode.AUTH_RESET_CODE_INVALID:
-      return 'That code is not correct. Check it and try again.';
+      return 'Kod doğru değil. Kontrol edip tekrar dene.';
     case ErrorCode.AUTH_RESET_CODE_EXPIRED:
-      return 'That code has expired. Request a new one.';
+      return 'Kodun süresi doldu. Yeni bir kod iste.';
     case ErrorCode.AUTH_RESET_TOO_MANY_ATTEMPTS:
-      return 'Too many incorrect attempts. Request a new code.';
+      return 'Çok fazla hatalı deneme yaptın. Yeni bir kod iste.';
     case ErrorCode.RATE_LIMITED:
-      return 'Too many attempts. Wait a minute and try again.';
+      return 'Çok fazla deneme yaptın. Bir dakika bekleyip tekrar dene.';
     case ErrorCode.VALIDATION_FAILED:
-      return 'Some of the details are not valid. Check them and try again.';
+      return 'Bazı bilgiler geçerli değil. Kontrol edip tekrar dene.';
     case 'NETWORK_ERROR':
       return action === 'login'
-        ? 'You appear to be offline. Connect to the internet to log in.'
-        : 'You appear to be offline. Connect to the internet and try again.';
+        ? 'Çevrimdışı görünüyorsun. Giriş yapmak için internete bağlan.'
+        : 'Çevrimdışı görünüyorsun. İnternete bağlanıp tekrar dene.';
     default:
-      return 'Something went wrong on our side. Try again in a moment.';
+      return 'Bizim tarafımızda bir sorun oluştu. Biraz sonra tekrar dene.';
   }
 }

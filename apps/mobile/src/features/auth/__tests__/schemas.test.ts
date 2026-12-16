@@ -24,13 +24,13 @@ describe('loginFormSchema', () => {
   it('rejects an invalid email with a readable message', () => {
     const result = loginFormSchema.safeParse({ email: 'nope', password: 'secret123' });
     expect(result.success).toBe(false);
-    expect(messagesAt(result, 'email')).toContain('Enter a valid email address.');
+    expect(messagesAt(result, 'email')).toContain('Geçerli bir e-posta adresi gir.');
   });
 
   it('rejects an empty password', () => {
     const result = loginFormSchema.safeParse({ email: 'ada@example.com', password: '' });
     expect(result.success).toBe(false);
-    expect(messagesAt(result, 'password')).toContain('Enter your password.');
+    expect(messagesAt(result, 'password')).toContain('Şifreni gir.');
   });
 });
 
@@ -49,7 +49,7 @@ describe('registerFormSchema', () => {
   it('flags a confirm-password mismatch on the confirmPassword field', () => {
     const result = registerFormSchema.safeParse({ ...valid, confirmPassword: 'different-pw' });
     expect(result.success).toBe(false);
-    expect(messagesAt(result, 'confirmPassword')).toContain('Passwords do not match.');
+    expect(messagesAt(result, 'confirmPassword')).toContain('Şifreler eşleşmiyor.');
   });
 
   it('rejects a password shorter than 8 characters', () => {
@@ -59,7 +59,7 @@ describe('registerFormSchema', () => {
       confirmPassword: 'short',
     });
     expect(result.success).toBe(false);
-    expect(messagesAt(result, 'password')).toContain('Use at least 8 characters.');
+    expect(messagesAt(result, 'password')).toContain('En az 8 karakter kullan.');
   });
 
   it('rejects a password longer than 128 characters', () => {
@@ -76,7 +76,7 @@ describe('registerFormSchema', () => {
     for (const displayName of ['', '   ']) {
       const result = registerFormSchema.safeParse({ ...valid, displayName });
       expect(result.success).toBe(false);
-      expect(messagesAt(result, 'displayName')).toContain('Enter your name.');
+      expect(messagesAt(result, 'displayName')).toContain('Adını gir.');
     }
   });
 
@@ -88,7 +88,7 @@ describe('registerFormSchema', () => {
   it('rejects an invalid email', () => {
     const result = registerFormSchema.safeParse({ ...valid, email: 'ada@' });
     expect(result.success).toBe(false);
-    expect(messagesAt(result, 'email')).toContain('Enter a valid email address.');
+    expect(messagesAt(result, 'email')).toContain('Geçerli bir e-posta adresi gir.');
   });
 });
 
@@ -121,7 +121,7 @@ describe('resetPasswordFormSchema', () => {
     for (const code of ['12345', '1234567', 'abcdef', '12 456', '']) {
       const result = resetPasswordFormSchema.safeParse({ ...valid, code });
       expect(result.success).toBe(false);
-      expect(messagesAt(result, 'code')).toContain('Enter the 6-digit code from your email.');
+      expect(messagesAt(result, 'code')).toContain('E-postandaki 6 haneli kodu gir.');
     }
   });
 
@@ -131,7 +131,7 @@ describe('resetPasswordFormSchema', () => {
       confirmPassword: 'nope-nope-nope',
     });
     expect(result.success).toBe(false);
-    expect(messagesAt(result, 'confirmPassword')).toContain('Passwords do not match.');
+    expect(messagesAt(result, 'confirmPassword')).toContain('Şifreler eşleşmiyor.');
   });
 
   it('rejects a new password shorter than 8 characters', () => {
@@ -141,6 +141,6 @@ describe('resetPasswordFormSchema', () => {
       confirmPassword: 'short',
     });
     expect(result.success).toBe(false);
-    expect(messagesAt(result, 'newPassword')).toContain('Use at least 8 characters.');
+    expect(messagesAt(result, 'newPassword')).toContain('En az 8 karakter kullan.');
   });
 });

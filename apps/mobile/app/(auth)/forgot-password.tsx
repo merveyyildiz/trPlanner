@@ -1,12 +1,14 @@
-﻿import { zodResolver } from '@hookform/resolvers/zod';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
+import { KeyRound, Mail } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { apiClient } from '@/api/client';
 import { authErrorMessage } from '@/features/auth/auth-errors';
+import { AuthButton, AuthField, AuthFrame, AuthLink } from '@/features/auth/components/AuthParts';
 import { forgotPasswordFormSchema, type ForgotPasswordFormValues } from '@/features/auth/schemas';
-import { Banner, Button, Screen, Text, TextField } from '@/ui';
+import { Banner } from '@/ui';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -31,17 +33,20 @@ export default function ForgotPasswordScreen() {
   });
 
   return (
-    <Screen scroll edges={['left', 'right', 'bottom']}>
-      <Text variant="bodyMedium" tone="textMuted">
-        Enter the email you signed up with and we will send you a 6-digit code.
-      </Text>
+    <AuthFrame
+      icon={KeyRound}
+      title="Şifreni mi unuttun?"
+      subtitle="Kayıt olduğun e-posta adresini gir, sana 6 haneli bir kod gönderelim."
+      onBack={() => router.back()}
+    >
       {apiError !== null ? <Banner variant="error" message={apiError} /> : null}
       <Controller
         control={control}
         name="email"
         render={({ field: { onChange, onBlur, value } }) => (
-          <TextField
-            label="Email"
+          <AuthField
+            label="E-posta"
+            icon={Mail}
             value={value}
             onChangeText={onChange}
             onBlur={onBlur}
@@ -56,7 +61,8 @@ export default function ForgotPasswordScreen() {
           />
         )}
       />
-      <Button label="Send reset code" onPress={() => void onSubmit()} loading={isSubmitting} />
-    </Screen>
+      <AuthButton label="Kod gönder" onPress={() => void onSubmit()} loading={isSubmitting} />
+      <AuthLink label="Girişe dön" onPress={() => router.back()} />
+    </AuthFrame>
   );
 }

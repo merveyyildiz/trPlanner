@@ -13,10 +13,27 @@ const EnvSchema = z
     JWT_EXPIRY_SECONDS: z.coerce.number().int().positive().default(900),
     REFRESH_TOKEN_EXPIRY_DAYS: z.coerce.number().int().positive().default(30),
     PASSWORD_RESET_EXPIRY_MINUTES: z.coerce.number().int().positive().default(15),
+    // Password reset mail (ADR 0005). Both set: Resend. Neither: console mailer outside production.
+    RESEND_API_KEY: z.string().min(1).optional(),
+    MAIL_FROM: z.string().min(3).optional(),
     PORT: z.coerce.number().int().min(0).max(65535).default(3000),
     HOST: z.string().default('0.0.0.0'),
   })
   .superRefine((env, ctx) => {
+    if ((env.RESEND_API_KEY === undefined) !== (env.MAIL_FROM === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [env.RESEND_API_KEY === undefined ? 'RESEND_API_KEY' : 'MAIL_FROM'],
+        message: 'RESEND_API_KEY and MAIL_FROM must be set together',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.RESEND_API_KEY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RESEND_API_KEY'],
+        message: 'RESEND_API_KEY and MAIL_FROM are required in production',
+      });
+    }
     if (env.NODE_ENV === 'production' && !env.JWT_SECRET) {
       ctx.addIssue({
         code: 'custom',
@@ -41,6 +58,8 @@ function loadConfig() {
     jwtExpirySeconds: env.JWT_EXPIRY_SECONDS,
     refreshTokenExpiryDays: env.REFRESH_TOKEN_EXPIRY_DAYS,
     passwordResetExpiryMinutes: env.PASSWORD_RESET_EXPIRY_MINUTES,
+    resendApiKey: env.RESEND_API_KEY,
+    mailFrom: env.MAIL_FROM,
     port: env.PORT,
     host: env.HOST,
   } as const;

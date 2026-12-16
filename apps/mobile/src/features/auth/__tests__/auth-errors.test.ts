@@ -2,7 +2,7 @@ import type { ApiError } from '@/api/client';
 
 import { authErrorMessage, type AuthAction } from '../auth-errors';
 
-const DEFAULT_MESSAGE = 'Something went wrong on our side. Try again in a moment.';
+const DEFAULT_MESSAGE = 'Bizim tarafımızda bir sorun oluştu. Biraz sonra tekrar dene.';
 
 function errorWith(code: ApiError['code']): ApiError {
   return { code, message: 'server message that must not leak into the UI', status: 400 };
@@ -10,13 +10,13 @@ function errorWith(code: ApiError['code']): ApiError {
 
 describe('authErrorMessage', () => {
   const cases: [ApiError['code'], string][] = [
-    ['AUTH_INVALID_CREDENTIALS', 'Invalid email or password.'],
-    ['AUTH_EMAIL_EXISTS', 'An account with this email already exists.'],
-    ['AUTH_RESET_CODE_INVALID', 'That code is not correct. Check it and try again.'],
-    ['AUTH_RESET_CODE_EXPIRED', 'That code has expired. Request a new one.'],
-    ['AUTH_RESET_TOO_MANY_ATTEMPTS', 'Too many incorrect attempts. Request a new code.'],
-    ['RATE_LIMITED', 'Too many attempts. Wait a minute and try again.'],
-    ['VALIDATION_FAILED', 'Some of the details are not valid. Check them and try again.'],
+    ['AUTH_INVALID_CREDENTIALS', 'E-posta veya şifre hatalı.'],
+    ['AUTH_EMAIL_EXISTS', 'Bu e-posta ile zaten bir hesap var.'],
+    ['AUTH_RESET_CODE_INVALID', 'Kod doğru değil. Kontrol edip tekrar dene.'],
+    ['AUTH_RESET_CODE_EXPIRED', 'Kodun süresi doldu. Yeni bir kod iste.'],
+    ['AUTH_RESET_TOO_MANY_ATTEMPTS', 'Çok fazla hatalı deneme yaptın. Yeni bir kod iste.'],
+    ['RATE_LIMITED', 'Çok fazla deneme yaptın. Bir dakika bekleyip tekrar dene.'],
+    ['VALIDATION_FAILED', 'Bazı bilgiler geçerli değil. Kontrol edip tekrar dene.'],
   ];
 
   it.each(cases)('maps %s to a human-readable message', (code, expected) => {
@@ -32,11 +32,11 @@ describe('authErrorMessage', () => {
   it('tells the user they are offline on a network error, with login-specific wording', () => {
     const error: ApiError = { code: 'NETWORK_ERROR', message: 'x', status: 0 };
     expect(authErrorMessage(error, 'login')).toBe(
-      'You appear to be offline. Connect to the internet to log in.',
+      'Çevrimdışı görünüyorsun. Giriş yapmak için internete bağlan.',
     );
     for (const action of ['register', 'requestReset', 'confirmReset'] satisfies AuthAction[]) {
       expect(authErrorMessage(error, action)).toBe(
-        'You appear to be offline. Connect to the internet and try again.',
+        'Çevrimdışı görünüyorsun. İnternete bağlanıp tekrar dene.',
       );
     }
   });

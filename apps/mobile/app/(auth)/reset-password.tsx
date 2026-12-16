@@ -1,12 +1,14 @@
-﻿import { zodResolver } from '@hookform/resolvers/zod';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Hash, KeyRound, Lock, MailCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import { authErrorMessage } from '@/features/auth/auth-errors';
+import { AuthButton, AuthField, AuthFrame, AuthLink } from '@/features/auth/components/AuthParts';
 import { resetPasswordFormSchema, type ResetPasswordFormValues } from '@/features/auth/schemas';
-import { Banner, Button, Screen, Text, TextField } from '@/ui';
+import { Banner } from '@/ui';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
@@ -24,12 +26,14 @@ export default function ResetPasswordScreen() {
 
   if (email === undefined || email.length === 0) {
     return (
-      <Screen edges={['left', 'right', 'bottom']}>
-        <Text variant="bodyMedium" tone="textMuted">
-          Start from the reset request so we know where to send the code.
-        </Text>
-        <Button label="Request a code" onPress={() => router.replace('/forgot-password')} />
-      </Screen>
+      <AuthFrame
+        icon={KeyRound}
+        title="Önce kod iste"
+        subtitle="Kodu nereye göndereceğimizi bilmemiz için sıfırlama isteğiyle başla."
+        onBack={() => router.back()}
+      >
+        <AuthButton label="Kod iste" onPress={() => router.replace('/forgot-password')} />
+      </AuthFrame>
     );
   }
 
@@ -43,18 +47,21 @@ export default function ResetPasswordScreen() {
   });
 
   return (
-    <Screen scroll edges={['left', 'right', 'bottom']}>
-      <Banner
-        variant="info"
-        message="If an account exists with this email, we've sent a reset code."
-      />
+    <AuthFrame
+      icon={MailCheck}
+      title="Yeni şifre belirle"
+      subtitle={`${email} adresine gönderdiğimiz 6 haneli kodu ve yeni şifreni gir.`}
+      onBack={() => router.back()}
+    >
+      <Banner variant="info" message="Bu e-posta ile bir hesap varsa sıfırlama kodunu gönderdik." />
       {apiError !== null ? <Banner variant="error" message={apiError} /> : null}
       <Controller
         control={control}
         name="code"
         render={({ field: { onChange, onBlur, value } }) => (
-          <TextField
-            label="6-digit code"
+          <AuthField
+            label="6 haneli kod"
+            icon={Hash}
             value={value}
             onChangeText={onChange}
             onBlur={onBlur}
@@ -71,13 +78,14 @@ export default function ResetPasswordScreen() {
         control={control}
         name="newPassword"
         render={({ field: { onChange, onBlur, value } }) => (
-          <TextField
-            label="New password"
+          <AuthField
+            label="Yeni şifre"
+            icon={Lock}
+            secret
             value={value}
             onChangeText={onChange}
             onBlur={onBlur}
             error={errors.newPassword?.message}
-            secureTextEntry
             autoCapitalize="none"
             autoComplete="new-password"
             textContentType="newPassword"
@@ -89,13 +97,14 @@ export default function ResetPasswordScreen() {
         control={control}
         name="confirmPassword"
         render={({ field: { onChange, onBlur, value } }) => (
-          <TextField
-            label="Confirm new password"
+          <AuthField
+            label="Yeni şifre (tekrar)"
+            icon={Lock}
+            secret
             value={value}
             onChangeText={onChange}
             onBlur={onBlur}
             error={errors.confirmPassword?.message}
-            secureTextEntry
             autoCapitalize="none"
             autoComplete="new-password"
             textContentType="newPassword"
@@ -104,7 +113,11 @@ export default function ResetPasswordScreen() {
           />
         )}
       />
-      <Button label="Reset password" onPress={() => void onSubmit()} loading={isSubmitting} />
-    </Screen>
+      <AuthButton label="Şifreyi sıfırla" onPress={() => void onSubmit()} loading={isSubmitting} />
+      <AuthLink
+        label="Kod gelmedi mi? Yeniden iste"
+        onPress={() => router.replace('/forgot-password')}
+      />
+    </AuthFrame>
   );
 }
