@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { Compass, Plus } from 'lucide-react-native';
+import { Compass, Plus, UserRound } from 'lucide-react-native';
 
 import { SyncIndicator } from '@/features/sync/SyncIndicator';
 import { useSync } from '@/features/sync/SyncProvider';
@@ -31,6 +31,7 @@ export default function TripListScreen() {
     [router],
   );
   const createTrip = useCallback(() => router.push('/trips/create'), [router]);
+  const openProfile = useCallback(() => router.push('/profile'), [router]);
   const onRefresh = useCallback(() => {
     setPulling(true);
     triggerSync();
@@ -87,8 +88,12 @@ export default function TripListScreen() {
       <PageHeader
         title="Seyahatlerim"
         showBack={false}
+        leftIcon={UserRound}
+        onLeftPress={openProfile}
+        leftLabel="Profil"
         rightIcon={Plus}
         onRightPress={createTrip}
+        rightLabel="Yeni seyahat"
       />
       <SyncIndicator />
       {body}

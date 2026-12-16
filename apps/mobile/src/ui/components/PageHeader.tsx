@@ -11,8 +11,13 @@ export type PageHeaderProps = {
   subtitle?: string;
   showBack?: boolean;
   onBack?: () => void;
+  /** Shown instead of the back button when `showBack` is false (e.g. the profile entry). */
+  leftIcon?: LucideIcon;
+  onLeftPress?: () => void;
+  leftLabel?: string;
   rightIcon?: LucideIcon;
   onRightPress?: () => void;
+  rightLabel?: string;
 };
 
 export function PageHeader({
@@ -20,8 +25,12 @@ export function PageHeader({
   subtitle,
   showBack = true,
   onBack,
+  leftIcon: LeftIcon,
+  onLeftPress,
+  leftLabel,
   rightIcon: RightIcon,
   onRightPress,
+  rightLabel,
 }: PageHeaderProps) {
   const router = useRouter();
   const theme = useTheme();
@@ -49,6 +58,16 @@ export function PageHeader({
         >
           <ArrowLeft size={24} color={theme.color.accent} />
         </Pressable>
+      ) : LeftIcon && onLeftPress ? (
+        <Pressable
+          onPress={onLeftPress}
+          style={styles.headerBtn}
+          hitSlop={8}
+          accessibilityLabel={leftLabel}
+          accessibilityRole="button"
+        >
+          <LeftIcon size={24} color={theme.color.textMuted} />
+        </Pressable>
       ) : (
         <View style={styles.headerBtn} />
       )}
@@ -66,7 +85,13 @@ export function PageHeader({
         ) : null}
       </View>
       {RightIcon && onRightPress ? (
-        <Pressable onPress={onRightPress} style={styles.headerBtn} hitSlop={8}>
+        <Pressable
+          onPress={onRightPress}
+          style={styles.headerBtn}
+          hitSlop={8}
+          accessibilityLabel={rightLabel}
+          accessibilityRole="button"
+        >
           <RightIcon size={24} color={theme.color.textMuted} />
         </Pressable>
       ) : (
