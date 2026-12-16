@@ -5,7 +5,7 @@
 
 ## Current phase
 
-**Phase 9 — Expenses & documents** · state: **9a and 9b complete (9b approved by the user 2026-12-15, commit 690c800 plus later fixes); 9b (documents): UX spec approved, data layer, UI and reviewer round 1 DONE 2026-12-14 (committed); device checks DONE 2026-12-15 on an Android dev client (add/open PDF, PNG, JPEG and HEIC, airplane mode, wrong type / spoofed extension / over 10 MB / over 50 MB quota rejections, linking, delete dialogs and trip delete)** (plan `docs/phases/09a-expenses-plan.md` revision 2 approved 2026-12-13; ADR 0023 accepted; 9b plan approved 2026-12-14 (docs/phases/09b-documents-plan.md): device-only, new Belgeler tab, logout keeps documents, allowBackup false, deps expo-document-picker/expo-file-system/expo-sharing approved; ADR 0024 Accepted). Phase 8 was moved on by the user (committed, pushed, started Phase 9); its device checks (TZ change, killed-state tap on an EAS preview APK) are still pending. Phase 6 (Places & daily map, postponed by user decision 2026-11-20) is still to be resumed.
+**Phase 9 — Expenses & documents** · state: **9a and 9b complete (9b approved by the user 2026-12-15, commit 690c800 plus later fixes); 9b (documents): UX spec approved, data layer, UI and reviewer round 1 DONE 2026-12-14 (committed); device checks DONE 2026-12-15 on an Android dev client (add/open PDF, PNG, JPEG and HEIC, airplane mode, wrong type / spoofed extension / over 10 MB / over 50 MB quota rejections, linking, delete dialogs and trip delete)** (plan `docs/phases/09a-expenses-plan.md` revision 2 approved 2026-12-13; ADR 0023 accepted; 9b plan approved 2026-12-14 (docs/phases/09b-documents-plan.md): device-only, new Belgeler tab, logout keeps documents, allowBackup false, deps expo-document-picker/expo-file-system/expo-sharing approved; ADR 0024 Accepted). Phase 8 was moved on by the user (committed, pushed, started Phase 9); device checks on an Android dev client 2026-12-16: killed-state tap opens the right item PASSED, notification sound PASSED after fix (new channel `reminders-v2`; the channel must not set `sound: 'default'`, Android reads a string as a custom sound file name); device TZ change check PASSED (event 12:00 Paris, phone switched from Istanbul to France time, notification fired at 12:00 Paris). All Phase 8 device checks done. Phase 6 (Places & daily map, postponed by user decision 2026-11-20) is still to be resumed.
 
 Previous: **Phase 8 — Notifications & reminders** · **report delivered** (2026-12-13; reviewer APPROVE round 3; shared 295, api 312, mobile 708; web journey 5 passed; device checks (TZ change, killed-state tap) pending EAS APK; plan `docs/phases/08-reminders-plan.md`, UX `docs/design/screens/reminders.md`). Phase 7 complete 2026-12-13 (7a 2026-12-07; 7b reviewer APPROVE round 2; shared 234, api 276, mobile 541; commits 9d3aa42, 28c0d92, 3bd4294 pushed). After Phase 8, return to Phase 6 (Places & daily map, postponed by user decision 2026-11-20).
 
@@ -13,20 +13,20 @@ States: `not started` → `planning` → `approved` → `implementing` → `veri
 
 ## Phases
 
-| #   | Phase                                                 | Spec                                                     | State                             |
-| --- | ----------------------------------------------------- | -------------------------------------------------------- | --------------------------------- |
-| —   | Development infrastructure (agents, skills, commands) | —                                                        | complete (2026-11-10)             |
-| 0   | Foundations & architecture                            | [00-foundations](phases/00-foundations.md)               | complete (2026-11-11)             |
-| 1   | Design system & app shell                             | [01-design-system](phases/01-design-system.md)           | complete (2026-11-11)             |
-| 2   | Authentication                                        | [02-auth](phases/02-auth.md)                             | complete (2026-11-12)             |
-| 3   | Trips, destinations & days (local-first, basic sync)  | [03-trips](phases/03-trips.md)                           | complete (2026-11-18)             |
-| 4   | Sync robustness & conflicts                           | [04-sync-engine](phases/04-sync-engine.md)               | complete (2026-11-18)             |
-| 5   | Daily itinerary & timeline                            | [05-itinerary-timeline](phases/05-itinerary-timeline.md) | complete (2026-11-20)             |
-| 6   | Places & daily map                                    | [06-places-maps](phases/06-places-maps.md)               | postponed (after 8)               |
-| 7   | Transportation, accommodation, food & notes           | [07-bookings-notes](phases/07-bookings-notes.md)         | complete (2026-12-13)             |
-| 8   | Notifications & reminders                             | [08-reminders](phases/08-reminders.md)                   | done (device checks pending)      |
-| 9   | Expenses & documents (post-MVP)                       | [09-expenses-documents](phases/09-expenses-documents.md) | complete (9b approved 2026-12-15) |
-| 10  | Final QA & release                                    | [10-release](phases/10-release.md)                       | not started                       |
+| #   | Phase                                                 | Spec                                                     | State                               |
+| --- | ----------------------------------------------------- | -------------------------------------------------------- | ----------------------------------- |
+| —   | Development infrastructure (agents, skills, commands) | —                                                        | complete (2026-11-10)               |
+| 0   | Foundations & architecture                            | [00-foundations](phases/00-foundations.md)               | complete (2026-11-11)               |
+| 1   | Design system & app shell                             | [01-design-system](phases/01-design-system.md)           | complete (2026-11-11)               |
+| 2   | Authentication                                        | [02-auth](phases/02-auth.md)                             | complete (2026-11-12)               |
+| 3   | Trips, destinations & days (local-first, basic sync)  | [03-trips](phases/03-trips.md)                           | complete (2026-11-18)               |
+| 4   | Sync robustness & conflicts                           | [04-sync-engine](phases/04-sync-engine.md)               | complete (2026-11-18)               |
+| 5   | Daily itinerary & timeline                            | [05-itinerary-timeline](phases/05-itinerary-timeline.md) | complete (2026-11-20)               |
+| 6   | Places & daily map                                    | [06-places-maps](phases/06-places-maps.md)               | postponed (after 8)                 |
+| 7   | Transportation, accommodation, food & notes           | [07-bookings-notes](phases/07-bookings-notes.md)         | complete (2026-12-13)               |
+| 8   | Notifications & reminders                             | [08-reminders](phases/08-reminders.md)                   | complete (device checks 2026-12-16) |
+| 9   | Expenses & documents (post-MVP)                       | [09-expenses-documents](phases/09-expenses-documents.md) | complete (9b approved 2026-12-15)   |
+| 10  | Final QA & release                                    | [10-release](phases/10-release.md)                       | not started                         |
 
 ## In progress
 
