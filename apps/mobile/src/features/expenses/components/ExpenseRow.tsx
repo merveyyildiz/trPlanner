@@ -1,8 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { AlertTriangle } from 'lucide-react-native';
 
+import { BRAND_ORANGE } from '@/features/itinerary/brand';
 import { formatMoney } from '@/features/itinerary/item-format';
-import { PressableScale, Text, useTheme } from '@/ui';
+import { PressableScale, Text, useTheme, withOpacity } from '@/ui';
 
 import { expenseDateLabel, spokenCategory, spokenMoney } from '../expense-model';
 import { expenseCategoryLabel, type Expense } from '../types';
@@ -20,6 +21,8 @@ export type ExpenseRowProps = {
   conflicted: boolean;
   onPress: (expense: Expense) => void;
   onDelete?: (expense: Expense) => void;
+  /** Place in a bordered card: the first and last rows round the card corners. */
+  position?: 'first' | 'middle' | 'last' | 'only' | null;
 };
 
 /** One expense: icon, title, `category · link`, amount (UX spec S2.4). A single screen-reader element. */
@@ -32,6 +35,7 @@ export function ExpenseRow({
   conflicted,
   onPress,
   onDelete,
+  position = null,
 }: ExpenseRowProps) {
   const theme = useTheme();
   const categoryLabel = expenseCategoryLabel(expense.category);
@@ -41,6 +45,8 @@ export function ExpenseRow({
   if (expense.title !== null) parts.push(categoryLabel);
   if (!hideLink && linkTitle !== null) parts.push(linkTitle);
   const secondary = parts.join(' · ');
+  const top = position === 'first' || position === 'only';
+  const bottom = position === 'last' || position === 'only';
   const amount = formatMoney(expense.amount_minor, expense.currency);
 
   const spoken = [
@@ -83,11 +89,26 @@ export function ExpenseRow({
           paddingHorizontal: theme.space.lg,
           paddingVertical: theme.space.sm,
           gap: theme.space.md,
-          borderBottomColor: theme.color.border,
+          borderBottomColor: withOpacity(BRAND_ORANGE, 0.2),
+          ...(position === null
+            ? null
+            : {
+                marginHorizontal: theme.space.lg,
+                borderColor: withOpacity(BRAND_ORANGE, 0.3),
+                borderLeftWidth: 1,
+                borderRightWidth: 1,
+                borderTopWidth: top ? 1 : 0,
+                borderBottomWidth: bottom ? 1 : StyleSheet.hairlineWidth,
+                borderTopLeftRadius: top ? theme.radius.xl : 0,
+                borderTopRightRadius: top ? theme.radius.xl : 0,
+                borderBottomLeftRadius: bottom ? theme.radius.xl : 0,
+                borderBottomRightRadius: bottom ? theme.radius.xl : 0,
+                backgroundColor: theme.color.surfaceRaised,
+              }),
         },
       ]}
     >
-      <CategoryIcon category={expense.category} />
+      <CategoryIcon category={expense.category} shape="square" />
       <View style={styles.flex} importantForAccessibility="no-hide-descendants">
         <Text variant="titleMedium" numberOfLines={1}>
           {title}

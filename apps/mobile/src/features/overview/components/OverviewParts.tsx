@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, Plus, type LucideIcon } from 'lucide-react-native';
 
-import { Button, PressableScale, Skeleton, Text, useTheme } from '@/ui';
+import { BRAND_ORANGE } from '@/features/itinerary/brand';
+import { Button, PressableScale, Skeleton, Text, useTheme, withOpacity } from '@/ui';
 
 export type SectionProps = {
   title: string;
@@ -10,16 +11,41 @@ export type SectionProps = {
   error?: boolean;
   onRetry?: () => void;
   children: ReactNode;
+  /** `+ Ekle` at the right of the title; the label is what screen readers announce. */
+  addLabel?: string;
+  onAdd?: () => void;
 };
 
 /** Section frame: a header for rotor navigation and a local error state (`Bu bölüm yüklenemedi.`). */
-export function Section({ title, error = false, onRetry, children }: SectionProps) {
+export function Section({
+  title,
+  error = false,
+  onRetry,
+  children,
+  addLabel,
+  onAdd,
+}: SectionProps) {
   const theme = useTheme();
   return (
     <View style={{ gap: theme.space.sm }}>
-      <Text variant="titleMedium" accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.titleRow}>
+        <Text variant="titleLarge" accessibilityRole="header" style={{ fontWeight: '800' }}>
+          {title}
+        </Text>
+        {addLabel !== undefined && onAdd !== undefined ? (
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={addLabel}
+            onPress={onAdd}
+            style={[styles.addLink, { minHeight: theme.minTouchTarget }]}
+          >
+            <Plus size={14} color={theme.color.accent} />
+            <Text variant="labelLarge" style={{ color: theme.color.accent }}>
+              Ekle
+            </Text>
+          </PressableScale>
+        ) : null}
+      </View>
       {error ? (
         <View style={{ gap: theme.space.sm }}>
           <Text variant="bodyMedium" tone="danger" accessibilityRole="alert">
@@ -76,14 +102,24 @@ export function OverviewRow({
           styles.press,
           {
             minHeight: 56,
-            borderRadius: theme.radius.lg,
-            borderColor: theme.color.border,
+            borderRadius: theme.radius.xl,
+            borderColor: withOpacity(BRAND_ORANGE, 0.25),
+            backgroundColor: theme.color.surfaceRaised,
             paddingHorizontal: theme.space.md,
+            paddingVertical: theme.space.sm,
             gap: theme.space.md,
+            ...theme.elevation.sm,
           },
         ]}
       >
-        <Icon size={20} color={iconColor} />
+        <View
+          style={[
+            styles.iconBox,
+            { backgroundColor: withOpacity(iconColor, 0.14), borderRadius: theme.radius.lg },
+          ]}
+        >
+          <Icon size={20} color={iconColor} />
+        </View>
         <View style={styles.flex}>
           <Text variant="labelLarge" numberOfLines={2}>
             {title}
@@ -97,7 +133,7 @@ export function OverviewRow({
         {badge !== undefined ? (
           <View
             style={{
-              backgroundColor: theme.color.surfaceTint,
+              backgroundColor: withOpacity(BRAND_ORANGE, 0.14),
               borderRadius: theme.radius.full,
               paddingHorizontal: theme.space.sm,
               paddingVertical: 2,
@@ -162,6 +198,9 @@ export function OverviewSkeleton() {
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  addLink: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 4 },
+  iconBox: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   press: { flex: 1, flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
   flex: { flex: 1 },

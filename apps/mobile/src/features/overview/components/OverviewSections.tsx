@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BedDouble, CalendarDays, Navigation, Plane, type LucideIcon } from 'lucide-react-native';
 
+import { BRAND_ORANGE } from '@/features/itinerary/brand';
 import { CopyRefButton } from '@/features/itinerary/components/CopyRefButton';
 import { modeIcon } from '@/features/transport/components/mode-icons';
 import { NoteCardList } from '@/features/notes/components/NoteCardList';
@@ -9,12 +10,12 @@ import { pinnedSourceLabel, PINNED_PREVIEW_LINES } from '@/features/notes/note-f
 import type { PinnedNote } from '@/features/notes/types';
 import type { TripDay } from '@/features/trips/trip-types';
 import {
-  Chip,
   PressableScale,
   Text,
   kindIcon,
   kindIconColorKey,
   useTheme,
+  withOpacity,
   type ItemKind,
 } from '@/ui';
 import { itemKinds } from '@/ui';
@@ -44,16 +45,99 @@ function isItemKind(value: string): value is ItemKind {
 
 // ---- header + today ---------------------------------------------------------------------
 
-export function HeaderBlock({ header }: { header: HeaderModel }) {
+export type HeaderStat = { label: string; value: number };
+
+export function HeaderBlock({
+  header,
+  progress = null,
+  stats = [],
+}: {
+  header: HeaderModel;
+  /** `3. gün` / `26 gün kaldı`, shown next to the status. */
+  progress?: string | null;
+  stats?: readonly HeaderStat[];
+}) {
   const theme = useTheme();
+  const StatusIcon = statusIcon(header.status);
   return (
-    <View style={{ gap: theme.space.sm }}>
-      <Text variant="bodyLarge" tone="textMuted">
-        {header.dateRange} · {header.dayCountLabel}
-      </Text>
-      <Chip label={statusLabel(header.status)} icon={statusIcon(header.status)} />
-      {header.destinationLine !== null ? (
-        <Text variant="titleMedium">{header.destinationLine}</Text>
+    <View
+      style={[
+        styles.headerCard,
+        {
+          padding: theme.space.lg,
+          gap: theme.space.md,
+          borderRadius: 24,
+          borderColor: withOpacity(BRAND_ORANGE, 0.3),
+          backgroundColor: withOpacity(BRAND_ORANGE, 0.08),
+        },
+      ]}
+    >
+      <View style={styles.between}>
+        <View
+          style={[
+            styles.statusPill,
+            {
+              borderRadius: theme.radius.full,
+              backgroundColor: withOpacity(theme.color.teal, 0.16),
+            },
+          ]}
+        >
+          <StatusIcon size={12} color={theme.color.teal} />
+          <Text variant="labelMedium" style={{ color: theme.color.teal }}>
+            {statusLabel(header.status)}
+          </Text>
+          {progress === null ? null : (
+            <Text variant="labelMedium" style={{ color: theme.color.teal }}>
+              · {progress}
+            </Text>
+          )}
+        </View>
+        {header.destinationLine !== null ? (
+          <Text variant="labelMedium" tone="textMuted" numberOfLines={1} style={styles.destination}>
+            {header.destinationLine}
+          </Text>
+        ) : null}
+      </View>
+      <View style={[styles.inline, { gap: theme.space.sm }]}>
+        <CalendarDays size={16} color={BRAND_ORANGE} />
+        <Text variant="titleMedium" style={{ fontWeight: 700 }}>
+          {header.dateRange} · {header.dayCountLabel}
+        </Text>
+      </View>
+      {stats.length > 0 ? (
+        <View
+          style={[
+            styles.stats,
+            {
+              gap: theme.space.sm,
+              borderTopColor: withOpacity(BRAND_ORANGE, 0.2),
+              paddingTop: theme.space.md,
+            },
+          ]}
+        >
+          {stats.map((stat) => (
+            <View
+              key={stat.label}
+              accessible
+              accessibilityLabel={`${stat.value} ${stat.label}`}
+              style={[
+                styles.stat,
+                {
+                  borderRadius: theme.radius.lg,
+                  backgroundColor: theme.color.surfaceRaised,
+                  borderColor: withOpacity(BRAND_ORANGE, 0.2),
+                },
+              ]}
+            >
+              <Text variant="titleLarge" style={{ color: theme.color.accent, fontWeight: 800 }}>
+                {stat.value}
+              </Text>
+              <Text variant="labelSmall" tone="textMuted" numberOfLines={1}>
+                {stat.label}
+              </Text>
+            </View>
+          ))}
+        </View>
       ) : null}
     </View>
   );
@@ -78,7 +162,7 @@ export function TodayButton({
         {
           minHeight: 56,
           borderRadius: theme.radius.xl,
-          backgroundColor: theme.color.accent,
+          backgroundColor: BRAND_ORANGE,
           paddingHorizontal: theme.space.lg,
         },
       ]}
@@ -224,7 +308,13 @@ export function StaysSection({
 }) {
   const theme = useTheme();
   return (
-    <Section title="Konaklama" error={error} onRetry={onRetry}>
+    <Section
+      title="Konaklamalar"
+      error={error}
+      onRetry={onRetry}
+      addLabel={canAdd ? 'Konaklama ekle' : undefined}
+      onAdd={onAdd}
+    >
       <View style={{ gap: theme.space.sm }}>
         {rows.length === 0 ? (
           <Text variant="bodyMedium" tone="textMuted">
@@ -252,7 +342,6 @@ export function StaysSection({
             {gap.label}
           </Text>
         ))}
-        {canAdd ? <AddRow label="Konaklama ekle" onPress={onAdd} /> : null}
       </View>
     </Section>
   );
@@ -277,7 +366,13 @@ export function TransportSectionView({
 }) {
   const theme = useTheme();
   return (
-    <Section title="Ulaşım" error={error} onRetry={onRetry}>
+    <Section
+      title="Ulaşım"
+      error={error}
+      onRetry={onRetry}
+      addLabel={canAdd ? 'Ulaşım ekle' : undefined}
+      onAdd={onAdd}
+    >
       <View style={{ gap: theme.space.sm }}>
         {rows.length === 0 ? (
           <Text variant="bodyMedium" tone="textMuted">
@@ -300,7 +395,6 @@ export function TransportSectionView({
             />
           ))
         )}
-        {canAdd ? <AddRow label="Ulaşım ekle" onPress={onAdd} /> : null}
       </View>
     </Section>
   );
@@ -355,5 +449,18 @@ export function DaysSection({
 }
 
 const styles = StyleSheet.create({
+  headerCard: { borderWidth: 1 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  inline: { flexDirection: 'row', alignItems: 'center' },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  destination: { flexShrink: 1, textAlign: 'right' },
+  stats: { flexDirection: 'row', borderTopWidth: 1 },
+  stat: { flex: 1, alignItems: 'center', paddingVertical: 10, borderWidth: 1 },
   today: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

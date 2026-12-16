@@ -198,7 +198,7 @@ function BudgetBar({ line, onEditBudgets }: { line: BudgetLine; onEditBudgets: (
             width: `${Math.round(ratio * 100)}%`,
             height: 8,
             borderRadius: theme.radius.full,
-            backgroundColor: over ? theme.color.danger : theme.color.accent,
+            backgroundColor: over ? theme.color.danger : theme.color.success,
           }}
         />
       </View>

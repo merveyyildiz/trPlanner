@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import DateTimePicker, {
   DateTimePickerAndroid,
@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   Clock,
   Compass,
+  ImagePlus,
   MapPin,
   Pencil,
   Rocket,
@@ -25,6 +26,13 @@ import {
   type TripFormErrors,
   type TripFormValues,
 } from '@/features/trips/trip-form';
+import {
+  listCovers,
+  pickCover,
+  removeCover,
+  saveCover,
+  type PickedCover,
+} from '@/features/trips/cover-store';
 import { createTrip, updateTrip, ValidationError } from '@/features/trips/trip-operations';
 import { parseIsoDate, pickerStartDate, toIsoDate } from '@/features/trips/date-picker';
 import { useTripDetail } from '@/features/trips/use-trips';
@@ -316,6 +324,17 @@ export default function CreateTripScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [prefilled, setPrefilled] = useState(false);
+  // `keep` leaves the stored picture alone; `picked` replaces it on save; `removed` deletes it.
+  const [cover, setCover] = useState<
+    { kind: 'keep' } | { kind: 'picked'; picked: PickedCover } | { kind: 'removed' }
+  >({ kind: 'keep' });
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const storedCover = useMemo(
+    () => (editingId === null ? null : (listCovers()[editingId] ?? null)),
+    [editingId],
+  );
+  const coverPreview =
+    cover.kind === 'picked' ? cover.picked.uri : cover.kind === 'removed' ? null : storedCover;
 
   const { trip } = detail;
   const cityOptions = useMemo(() => searchCityOptions(cityQuery), [cityQuery]);
@@ -355,6 +374,7 @@ export default function CreateTripScreen() {
         city === null
           ? undefined
           : { name: city.name, countryCode: city.countryCode, timezone: city.timezone };
+      let savedId = editingId;
       if (editingId !== null) {
         // Existing days keep their own timezones; only the trip and its first destination follow.
         await updateTrip(db, editingId, {
@@ -364,7 +384,7 @@ export default function CreateTripScreen() {
           ...(city === null ? {} : { primaryTimezone: city.timezone, destination }),
         });
       } else if (city !== null) {
-        await createTrip(db, {
+        savedId = await createTrip(db, {
           name,
           startDate,
           endDate,
@@ -372,12 +392,38 @@ export default function CreateTripScreen() {
           destination,
         });
       }
+      if (savedId !== null) {
+        // The trip is saved; a picture that fails to copy must not turn that into an error.
+        try {
+          if (cover.kind === 'picked') await saveCover(savedId, cover.picked);
+          else if (cover.kind === 'removed') removeCover(savedId);
+        } catch {
+          // The trip keeps the default picture; the user can pick again from the edit screen.
+        }
+      }
       router.back();
     } catch (reason) {
       setSaveError(
         reason instanceof ValidationError ? reason.message : 'Kaydedilemedi. Lütfen tekrar dene.',
       );
       setSaving(false);
+    }
+  };
+
+  const chooseCover = async (): Promise<void> => {
+    setCoverError(null);
+    try {
+      const result = await pickCover();
+      if (result.kind === 'picked') setCover({ kind: 'picked', picked: result.cover });
+      else if (result.kind === 'rejected') {
+        setCoverError(
+          result.reason === 'too-large'
+            ? 'Resim en fazla 10 MB olabilir.'
+            : 'Yalnızca resim dosyası seçebilirsin.',
+        );
+      }
+    } catch {
+      setCoverError('Resim seçilemedi. Lütfen tekrar dene.');
     }
   };
 
@@ -575,6 +621,60 @@ export default function CreateTripScreen() {
           </View>
         </View>
 
+        {/* ── Cover (this phone only) ── */}
+        {Platform.OS === 'web' ? null : (
+          <View style={{ gap: 8 }}>
+            <Text variant="labelMedium" style={{ color: S.onSurface, fontWeight: '600' }}>
+              Kapak resmi
+            </Text>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={
+                coverPreview === null ? 'Kapak resmi seç' : 'Kapak resmini değiştir'
+              }
+              onPress={() => void chooseCover()}
+              style={[
+                styles.coverBox,
+                S.shadow,
+                { borderColor: S.surfaceHighest, backgroundColor: S.surfaceLowest },
+              ]}
+            >
+              {coverPreview === null ? (
+                <View style={styles.coverEmpty}>
+                  <ImagePlus size={24} color={S.coral} />
+                  <Text variant="labelMedium" style={{ color: S.onSurfaceVariant }}>
+                    Resim seç (isteğe bağlı)
+                  </Text>
+                </View>
+              ) : (
+                <Image
+                  source={{ uri: coverPreview }}
+                  style={styles.coverImage}
+                  resizeMode="cover"
+                />
+              )}
+            </PressableScale>
+            {coverPreview !== null ? (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="Kapak resmini kaldır"
+                onPress={() => setCover({ kind: 'removed' })}
+                style={styles.changeCity}
+              >
+                <Text variant="labelMedium" style={{ color: S.primary, fontWeight: '700' }}>
+                  Kaldır
+                </Text>
+              </PressableScale>
+            ) : null}
+            <Text
+              variant="bodySmall"
+              style={{ color: coverError === null ? S.onSurfaceVariant : S.error }}
+            >
+              {coverError ?? 'Resim yalnızca bu telefonda saklanır, diğer cihazlara eşitlenmez.'}
+            </Text>
+          </View>
+        )}
+
         {/* ── CTA ── */}
         <View style={{ paddingTop: 8, paddingBottom: 24 }}>
           <PressableScale
@@ -704,6 +804,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
+
+  /* Cover */
+  coverBox: {
+    height: 140,
+    borderWidth: 1,
+    borderRadius: 12,
+    borderStyle: 'dashed',
+    overflow: 'hidden',
+  },
+  coverEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  coverImage: { width: '100%', height: '100%' },
 
   /* CTA */
   ctaButton: {

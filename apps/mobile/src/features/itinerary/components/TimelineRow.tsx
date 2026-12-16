@@ -27,6 +27,7 @@ import {
 import { TransportCardBody } from '@/features/transport/components/TransportCardBody';
 import type { TransportRowModel } from '@/features/transport/transport-model';
 
+import { BRAND_ORANGE } from '../brand';
 import { formatMoney, formatDuration, speakDuration, KIND_LABEL } from '../item-format';
 import { rowAccessibilityLabel, type RowView, type TimelineMode } from '../timeline-model';
 import type { ItineraryItem } from '../types';
@@ -185,7 +186,7 @@ function TimelineRowBase({
           <View style={[styles.timeColumn, { width: TIME_COLUMN }]}>
             <View
               pointerEvents="none"
-              style={[styles.track, { backgroundColor: withOpacity(theme.color.outline, 0.35) }]}
+              style={[styles.track, { backgroundColor: withOpacity(BRAND_ORANGE, 0.25) }]}
             />
             <View style={styles.timeTexts}>
               {startLabel !== null ? (
@@ -220,16 +221,15 @@ function TimelineRowBase({
               style={[
                 styles.node,
                 timed
-                  ? {
-                      backgroundColor: theme.color.accentDecor,
-                      borderColor: theme.color.accentDecor,
-                    }
+                  ? { backgroundColor: theme.color.surfaceRaised, borderColor: BRAND_ORANGE }
                   : {
                       backgroundColor: theme.color.surfaceRaised,
                       borderColor: theme.color.outline,
                     },
               ]}
-            />
+            >
+              {timed ? <View style={styles.nodeDot} /> : null}
+            </View>
           </View>
         ) : null}
 
@@ -249,7 +249,7 @@ function TimelineRowBase({
                 padding: theme.space.lg,
                 backgroundColor:
                   timed || mode === 'ideas' ? theme.color.surfaceRaised : theme.color.surfaceTint,
-                borderColor: theme.color.border,
+                borderColor: withOpacity(BRAND_ORANGE, 0.3),
                 ...(timed || mode === 'ideas' ? theme.elevation.sm : theme.elevation.none),
               },
             ]}
@@ -279,7 +279,8 @@ function TimelineRowBase({
                     style={[
                       styles.kindBadge,
                       {
-                        backgroundColor: withOpacity(kindTint, 0.15),
+                        backgroundColor: withOpacity(kindTint, 0.12),
+                        borderColor: withOpacity(BRAND_ORANGE, 0.45),
                         borderRadius: theme.radius.full,
                         gap: theme.space.xs,
                       },
@@ -292,9 +293,19 @@ function TimelineRowBase({
                     <View style={[styles.inline, { gap: theme.space.sm }]}>
                       {reminderBell !== null ? <ReminderBellIcon bell={reminderBell} /> : null}
                       {cost !== null ? (
-                        <Text variant="labelMedium" style={{ color: theme.color.teal }}>
-                          {cost}
-                        </Text>
+                        <View
+                          style={[
+                            styles.costPill,
+                            {
+                              backgroundColor: withOpacity(theme.color.teal, 0.12),
+                              borderRadius: theme.radius.md,
+                            },
+                          ]}
+                        >
+                          <Text variant="labelMedium" style={{ color: theme.color.teal }}>
+                            {cost}
+                          </Text>
+                        </View>
                       ) : null}
                     </View>
                   ) : null}
@@ -345,7 +356,18 @@ function TimelineRowBase({
                 {view.durationLabel !== null ||
                 view.overlapWith !== null ||
                 view.keptTimeLabel !== null ? (
-                  <View style={[styles.footer, { marginTop: theme.space.md, gap: theme.space.sm }]}>
+                  <View
+                    style={[
+                      styles.footer,
+                      styles.footerDivider,
+                      {
+                        marginTop: theme.space.md,
+                        paddingTop: theme.space.md,
+                        gap: theme.space.sm,
+                        borderTopColor: withOpacity(BRAND_ORANGE, 0.2),
+                      },
+                    ]}
+                  >
                     {view.durationLabel !== null ? (
                       <View style={[styles.inline, { gap: theme.space.xs }]}>
                         <Clock size={13} color={theme.color.teal} />
@@ -450,6 +472,14 @@ const styles = StyleSheet.create({
     height: NODE,
     borderRadius: NODE / 2,
     borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nodeDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: BRAND_ORANGE,
   },
   cardColumn: {
     flex: 1,
@@ -476,6 +506,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 3,
+    borderWidth: 1,
+  },
+  costPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  footerDivider: {
+    borderTopWidth: 1,
   },
   inline: {
     flexDirection: 'row',

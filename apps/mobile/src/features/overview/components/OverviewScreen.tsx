@@ -16,6 +16,7 @@ import { SyncIndicator } from '@/features/sync/SyncIndicator';
 import { TransportFormModal } from '@/features/transport/components/TransportFormModal';
 import { createTransport } from '@/features/transport/operations';
 import type { TransportFormInput } from '@/features/transport/transport-form';
+import { removeCover } from '@/features/trips/cover-store';
 import { deleteTrip } from '@/features/trips/trip-operations';
 import { cityOfDestination } from '@/features/trips/trip-form';
 import { useTripDetail } from '@/features/trips/use-trips';
@@ -52,6 +53,7 @@ import {
   TodayButton,
   TransportSectionView,
 } from './OverviewSections';
+import { tripProgressLabel } from '@/features/trips/trip-card-model';
 import { OverviewSkeleton } from './OverviewParts';
 
 type FormState = { kind: 'stay' | 'transport'; dayId: string } | null;
@@ -169,6 +171,7 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
     setDeleteError(null);
     try {
       await deleteTrip(db, trip.id);
+      removeCover(trip.id);
       setConfirmingDelete(false);
       router.replace('/trips');
     } catch {
@@ -201,7 +204,15 @@ export function OverviewScreen({ tripId }: { tripId: string }) {
       <PageHeader title={trip.name} subtitle="Genel Bakış" onBack={goBack} />
       {/* The tab bar already clears the bottom inset; a bottom edge here would add a second gap. */}
       <Screen scroll edges={['left', 'right']}>
-        <HeaderBlock header={header} />
+        <HeaderBlock
+          header={header}
+          progress={tripProgressLabel(trip, now)}
+          stats={[
+            { label: 'Gün', value: dayList.length },
+            { label: 'Konaklama', value: stayList.length },
+            { label: 'Ulaşım', value: legs.length },
+          ]}
+        />
         <SyncIndicator />
 
         {today !== null ? (

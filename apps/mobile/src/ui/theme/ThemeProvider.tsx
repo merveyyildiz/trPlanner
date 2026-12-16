@@ -31,6 +31,8 @@ type ThemeProviderProps = {
 // Pushing the choice into Appearance makes native pieces (date picker, alerts, status
 // surfaces) follow it too, not just our own tokens. `'auto'` hands control back to the system.
 function applyToNative(preference: ThemePreference): void {
+  // react-native-web's Appearance has no setter; there are no native surfaces to sync there.
+  if (typeof Appearance.setColorScheme !== 'function') return;
   Appearance.setColorScheme(preference === 'system' ? 'auto' : preference);
 }
 

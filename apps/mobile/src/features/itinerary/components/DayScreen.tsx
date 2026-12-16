@@ -14,8 +14,6 @@ import {
   type MealDetailInput,
 } from '@/features/meals/operations';
 import { useTripMealDetails } from '@/features/meals/use-meal';
-import { DayNotesStrip } from '@/features/notes/components/DayNotesStrip';
-import { dayContextLabel } from '@/features/notes/note-format';
 import {
   keepActionLabel,
   keptToast,
@@ -619,12 +617,6 @@ export function DayScreen({ tripId, dayId, open }: DayScreenProps) {
         totals={costTotals(items)}
         onAdd={openAdd}
       />
-      {mode === 'day' && currentDay !== null ? (
-        <DayNotesStrip
-          dayId={currentDay.id}
-          contextLabel={dayContextLabel(dayNumber, currentDay.date)}
-        />
-      ) : null}
       {timeline.bands.map((band) => (
         <StayBandStrip key={band.stayId} band={band} onPress={openBand} />
       ))}

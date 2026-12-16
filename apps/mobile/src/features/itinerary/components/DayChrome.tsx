@@ -7,6 +7,7 @@ import { PressableScale, Text, useTheme, withOpacity } from '@/ui';
 import { formatDate, formatWeekday } from '@/features/trips/format';
 import type { TripDay } from '@/features/trips/trip-types';
 
+import { BRAND_ORANGE } from '../brand';
 import { stripChipWidth } from '../strip-layout';
 import { zoneLine } from '../timeline-model';
 
@@ -26,14 +27,14 @@ export function DayHeader({ day, dayNumber }: { day: TripDay; dayNumber: number 
           style={[
             styles.pill,
             {
-              backgroundColor: theme.color.surfaceTint,
-              borderColor: theme.color.border,
+              backgroundColor: withOpacity(BRAND_ORANGE, 0.1),
+              borderColor: withOpacity(BRAND_ORANGE, 0.5),
               borderRadius: theme.radius.full,
               gap: theme.space.xs,
             },
           ]}
         >
-          <CalendarDays size={14} color={theme.color.accent} />
+          <CalendarDays size={14} color={BRAND_ORANGE} />
           <Text variant="labelMedium" tone="textMuted">
             {formatDate(day.date)}, {formatWeekday(day.date)}
           </Text>
@@ -92,6 +93,9 @@ export type DayStripProps = {
   onSelectIdeas: () => void;
 };
 
+const STRIP_ORANGE = BRAND_ORANGE;
+const STRIP_RING = 3;
+
 function StripChip({
   label,
   caption,
@@ -110,41 +114,54 @@ function StripChip({
   icon?: 'ideas';
 }) {
   const theme = useTheme();
-  const fg = active ? theme.color.accentText : theme.color.textMuted;
+  const captionColor = active ? theme.color.accentText : theme.color.textMuted;
+  const labelColor = active ? theme.color.accentText : theme.color.text;
+  // Selected chips get an outer ring; unselected ones keep a transparent ring so the size is stable.
   return (
     <PressableScale
       accessibilityRole="tab"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={[
-        styles.stripChip,
-        {
-          minHeight: 68,
-          width,
-          borderRadius: theme.radius.xl,
-          paddingHorizontal: theme.space.md,
-          // `accent` (not the coral decor colour): white text on coral fails 4.5:1 at label size.
-          backgroundColor: active ? theme.color.accent : theme.color.surfaceRaised,
-          borderColor: active ? theme.color.accent : theme.color.border,
-        },
-      ]}
+      style={{
+        width,
+        padding: STRIP_RING,
+        borderWidth: 1.5,
+        borderRadius: theme.radius.lg + STRIP_RING + 2,
+        borderColor: active ? STRIP_ORANGE : 'transparent',
+      }}
     >
-      {icon === 'ideas' ? (
-        <Lightbulb size={16} color={fg} />
-      ) : (
-        <Text variant="labelSmall" style={{ color: fg }}>
-          {caption}
+      <View
+        style={[
+          styles.stripChip,
+          {
+            minHeight: 58,
+            borderRadius: theme.radius.lg,
+            paddingHorizontal: theme.space.xs,
+            backgroundColor: active ? STRIP_ORANGE : theme.color.surfaceRaised,
+            borderColor: active ? STRIP_ORANGE : withOpacity(STRIP_ORANGE, 0.3),
+          },
+        ]}
+      >
+        {icon === 'ideas' ? (
+          <Lightbulb size={16} color={captionColor} />
+        ) : (
+          <Text variant="labelSmall" style={{ color: captionColor }}>
+            {caption}
+          </Text>
+        )}
+        <Text variant="labelLarge" style={{ color: labelColor, marginTop: 2, fontWeight: '700' }}>
+          {label}
         </Text>
-      )}
-      <Text variant="labelLarge" style={{ color: fg, marginTop: 2 }}>
-        {label}
-      </Text>
-      {icon === 'ideas' ? (
-        <Text variant="labelSmall" style={{ color: fg }}>
-          {caption}
-        </Text>
-      ) : null}
+        {icon === 'ideas' ? (
+          <Text variant="labelSmall" style={{ color: captionColor }}>
+            {caption}
+          </Text>
+        ) : null}
+        {active ? (
+          <View style={[styles.stripDot, { backgroundColor: theme.color.accentText }]} />
+        ) : null}
+      </View>
     </PressableScale>
   );
 }
@@ -207,7 +224,7 @@ export function DaySummary({ countLabel, totals, onAdd }: DaySummaryProps) {
         {
           padding: theme.space.md,
           borderRadius: theme.radius.xl,
-          borderColor: theme.color.border,
+          borderColor: withOpacity(BRAND_ORANGE, 0.3),
           backgroundColor: theme.color.surfaceRaised,
           gap: theme.space.md,
           marginVertical: theme.space.sm,
@@ -219,10 +236,10 @@ export function DaySummary({ countLabel, totals, onAdd }: DaySummaryProps) {
         <View
           style={[
             styles.summaryIcon,
-            { backgroundColor: theme.color.surfaceTint, borderRadius: theme.radius.full },
+            { backgroundColor: withOpacity(BRAND_ORANGE, 0.12), borderRadius: theme.radius.full },
           ]}
         >
-          <Compass size={20} color={theme.color.accent} />
+          <Compass size={20} color={BRAND_ORANGE} />
         </View>
         <View style={styles.flex}>
           <Text variant="labelLarge">{countLabel}</Text>
@@ -243,7 +260,7 @@ export function DaySummary({ countLabel, totals, onAdd }: DaySummaryProps) {
             minHeight: theme.minTouchTarget,
             borderRadius: theme.radius.full,
             paddingHorizontal: theme.space.lg,
-            backgroundColor: theme.color.accent,
+            backgroundColor: BRAND_ORANGE,
             gap: theme.space.xs,
           },
         ]}
@@ -273,6 +290,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
   },
+  stripDot: { width: 4, height: 4, borderRadius: 2, marginTop: 3 },
   summary: {
     flexDirection: 'row',
     alignItems: 'center',

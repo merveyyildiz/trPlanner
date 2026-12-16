@@ -1,15 +1,22 @@
 import { useDbQuery } from '@/features/data/use-db-query';
 
+import { listCovers } from './cover-store';
 import {
   getAllTrips,
   getDaysByTripId,
   getDestinationCounts,
+  getDestinationNames,
   getDestinationsByTripId,
   getTripById,
 } from './trip-repository';
 import type { Destination, Trip, TripDay } from './trip-types';
 
-export type TripListItem = Trip & { destinationCount: number };
+export type TripListItem = Trip & {
+  destinationCount: number;
+  destinationNames: string[];
+  /** Picture chosen on this phone (`file://`), or null. */
+  localCoverUri: string | null;
+};
 
 export function useTrips(): {
   trips: TripListItem[];
@@ -18,8 +25,18 @@ export function useTrips(): {
   refresh: () => void;
 } {
   const query = useDbQuery(async (db) => {
-    const [trips, counts] = await Promise.all([getAllTrips(db), getDestinationCounts(db)]);
-    return trips.map((trip) => ({ ...trip, destinationCount: counts[trip.id] ?? 0 }));
+    const [trips, counts, names] = await Promise.all([
+      getAllTrips(db),
+      getDestinationCounts(db),
+      getDestinationNames(db),
+    ]);
+    const covers = listCovers();
+    return trips.map((trip) => ({
+      ...trip,
+      destinationCount: counts[trip.id] ?? 0,
+      destinationNames: names[trip.id] ?? [],
+      localCoverUri: covers[trip.id] ?? null,
+    }));
   }, []);
   return {
     trips: query.data ?? [],

@@ -5,10 +5,14 @@ import { useTheme, withOpacity } from '@/ui';
 
 import { CATEGORY_STYLES } from './category-style';
 
-export type CategoryIconProps = { category: ExpenseCategory; size?: number };
+export type CategoryIconProps = {
+  category: ExpenseCategory;
+  size?: number;
+  shape?: 'circle' | 'square';
+};
 
 /** Decorative: the category label always sits next to it, so it is hidden from screen readers. */
-export function CategoryIcon({ category, size = 40 }: CategoryIconProps) {
+export function CategoryIcon({ category, size = 40, shape = 'circle' }: CategoryIconProps) {
   const theme = useTheme();
   const { Icon, strong, tint } = CATEGORY_STYLES[category];
   return (
@@ -18,7 +22,7 @@ export function CategoryIcon({ category, size = 40 }: CategoryIconProps) {
       style={{
         width: size,
         height: size,
-        borderRadius: size / 2,
+        borderRadius: shape === 'circle' ? size / 2 : Math.round(size / 3),
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: withOpacity(theme.color[tint], 0.15),

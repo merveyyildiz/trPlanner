@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { FileText, Plus, X } from 'lucide-react-native';
 
 import { useDb } from '@/features/data/DatabaseProvider';
+import { BRAND_ORANGE } from '@/features/itinerary/brand';
 import { useLinkOptions } from '@/features/expenses/link-options';
 import { useTripDetail } from '@/features/trips/use-trips';
 import {
@@ -251,7 +252,7 @@ function DocumentsList({ tripId, initialLinkKey }: DocumentsScreenProps) {
           style={[
             styles.fab,
             {
-              backgroundColor: theme.color.accent,
+              backgroundColor: BRAND_ORANGE,
               borderRadius: theme.radius.full,
               gap: theme.space.sm,
               right: theme.space.lg,

@@ -124,6 +124,16 @@ export async function getDestinationCounts(db: SQLiteDatabase): Promise<Record<s
   return Object.fromEntries(rows.map((row) => [row.trip_id, row.count]));
 }
 
+/** Destination names per trip in their stored order, for the trip list subtitle. */
+export async function getDestinationNames(db: SQLiteDatabase): Promise<Record<string, string[]>> {
+  const rows = await db.getAllAsync<{ trip_id: string; name: string }>(
+    `SELECT trip_id, name FROM destinations WHERE deleted_at IS NULL ORDER BY sort_key`,
+  );
+  const byTrip: Record<string, string[]> = {};
+  for (const row of rows) (byTrip[row.trip_id] ??= []).push(row.name);
+  return byTrip;
+}
+
 export async function getMaxServerSeq(db: SQLiteDatabase): Promise<number> {
   const row = await db.getFirstAsync<{ max_seq: number | null }>(
     `SELECT MAX(seq) AS max_seq FROM (

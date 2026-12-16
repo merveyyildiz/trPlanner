@@ -5,6 +5,7 @@ import { Plus, Wallet, X } from 'lucide-react-native';
 import type { ExpenseCategory } from '@trplanner/shared';
 
 import { useDb } from '@/features/data/DatabaseProvider';
+import { BRAND_ORANGE } from '@/features/itinerary/brand';
 import { groupConflicts, type ConflictGroup } from '@/features/sync/conflict-labels';
 import { ConflictDetailSheet } from '@/features/sync/ConflictDetailSheet';
 import { SyncIndicator } from '@/features/sync/SyncIndicator';
@@ -20,6 +21,7 @@ import {
   Text,
   useTheme,
   useToast,
+  withOpacity,
 } from '@/ui';
 
 import {
@@ -30,6 +32,8 @@ import {
   spokenAmountList,
   type ExpenseGroup,
 } from '../expense-model';
+import { buildCategoryView } from '../category-model';
+import { orderedTotals } from '../expense-model';
 import { useLinkOptions, type LinkOption } from '../link-options';
 import { buildPlannedCosts } from '../planned-costs';
 import { deleteExpense } from '../operations';
@@ -39,6 +43,7 @@ import { BudgetFormModal, type BudgetFormMode } from './BudgetFormModal';
 import { BudgetsModal } from './BudgetsModal';
 import { CategoryView } from './CategoryView';
 import { ExpenseFormModal } from './ExpenseFormModal';
+import { CategoryStrip } from './CategoryStrip';
 import { ExpenseRow } from './ExpenseRow';
 import { PlannedCosts } from './PlannedCosts';
 import { TotalsHeader } from './TotalsHeader';
@@ -115,6 +120,12 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
   }, [summary, filter]);
   const groups = useMemo(() => groupExpenses(filtered, dayRefs), [filtered, dayRefs]);
 
+  const budgetLines = useMemo(
+    () => (summary === null ? [] : buildCategoryView(summary).totalBudgets),
+    [summary],
+  );
+  const primaryCurrency = useMemo(() => orderedTotals(filtered)[0]?.currency ?? null, [filtered]);
+
   const goBack = (): void => router.push('/trips');
   const filterLabel =
     filter === null
@@ -166,6 +177,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
     <View
       style={{
         paddingHorizontal: theme.space.lg,
+        paddingTop: theme.space.lg,
         paddingBottom: theme.space.sm,
         gap: theme.space.sm,
       }}
@@ -176,8 +188,8 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
           styles.switcher,
           {
             borderColor: theme.color.border,
-            borderRadius: theme.radius.md,
-            backgroundColor: theme.color.surface,
+            borderRadius: theme.radius.full,
+            backgroundColor: withOpacity(BRAND_ORANGE, 0.08),
           },
         ]}
       >
@@ -195,12 +207,15 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
                 styles.segment,
                 {
                   minHeight: theme.minTouchTarget,
-                  borderRadius: theme.radius.sm,
-                  backgroundColor: selected ? theme.color.surfaceRaised : 'transparent',
+                  borderRadius: theme.radius.full,
+                  backgroundColor: selected ? BRAND_ORANGE : 'transparent',
                 },
               ]}
             >
-              <Text variant="labelLarge" tone={selected ? 'text' : 'textMuted'}>
+              <Text
+                variant="labelLarge"
+                style={{ color: selected ? theme.color.accentText : theme.color.textMuted }}
+              >
                 {label}
               </Text>
             </PressableScale>
@@ -241,9 +256,28 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
         <TotalsHeader
           expenses={filtered}
           label={filterLabel === null ? 'Toplam harcama' : `Toplam · ${filterLabel}`}
+          budgets={filter === null ? budgetLines : []}
+        />
+      )}
+      {noExpenses || filter !== null || primaryCurrency === null || view !== 'days' ? null : (
+        <CategoryStrip
+          expenses={filtered}
+          currency={primaryCurrency}
+          onDetails={() => setView('categories')}
+          onSelectCategory={(category) => setFilter({ kind: 'category', category })}
         />
       )}
       {switcher}
+      {noExpenses || view !== 'days' ? null : (
+        <View style={[styles.recent, { paddingHorizontal: theme.space.lg }]}>
+          <Text variant="titleLarge" accessibilityRole="header">
+            Harcamalar
+          </Text>
+          <Text variant="bodyMedium" tone="textMuted">
+            {filtered.length} işlem
+          </Text>
+        </View>
+      )}
     </View>
   );
 
@@ -257,8 +291,10 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
     else setEditingId(expense.id);
   };
 
-  const renderRow = (expense: Expense, group: ExpenseGroup) => {
+  const renderRow = (expense: Expense, group: ExpenseGroup, index = 0) => {
     const target = expenseTargetOf(expense);
+    const last = index === group.data.length - 1;
+    const position = index === 0 ? (last ? 'only' : 'first') : last ? 'last' : 'middle';
     return (
       <ExpenseRow
         expense={expense}
@@ -268,6 +304,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
         conflicted={conflicted.has(expense.id)}
         onPress={openExpense}
         onDelete={setDeleting}
+        position={position}
       />
     );
   };
@@ -299,7 +336,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
         <SectionList
           sections={groups}
           keyExtractor={(expense) => expense.id}
-          renderItem={({ item, section }) => renderRow(item, section)}
+          renderItem={({ item, section, index }) => renderRow(item, section, index)}
           renderSectionHeader={({ section }) => <GroupHeader group={section} />}
           stickySectionHeadersEnabled
           ListHeaderComponent={header}
@@ -361,7 +398,7 @@ export function ExpensesScreen({ tripId, initialLinkKey, initialCategory }: Expe
           style={[
             styles.fab,
             {
-              backgroundColor: theme.color.accent,
+              backgroundColor: BRAND_ORANGE,
               borderRadius: theme.radius.full,
               gap: theme.space.sm,
               right: theme.space.lg,
@@ -456,6 +493,7 @@ function GroupHeader({ group }: { group: ExpenseGroup }) {
           gap: theme.space.sm,
           backgroundColor: theme.color.surfaceRaised,
           borderBottomColor: theme.color.border,
+          borderBottomWidth: 0,
         },
       ]}
     >
@@ -466,13 +504,20 @@ function GroupHeader({ group }: { group: ExpenseGroup }) {
       >
         {group.title}
       </Text>
-      <Text
-        variant="labelLarge"
-        style={[styles.groupTotals, { fontVariant: ['tabular-nums'] }]}
-        importantForAccessibility="no-hide-descendants"
+      <View
+        style={[
+          styles.totalPill,
+          { borderRadius: theme.radius.full, backgroundColor: withOpacity(BRAND_ORANGE, 0.12) },
+        ]}
       >
-        {formatTotalsLine(group.totals)}
-      </Text>
+        <Text
+          variant="labelLarge"
+          style={[styles.groupTotals, { fontVariant: ['tabular-nums'] }]}
+          importantForAccessibility="no-hide-descendants"
+        >
+          {formatTotalsLine(group.totals)}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -480,6 +525,7 @@ function GroupHeader({ group }: { group: ExpenseGroup }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
+  recent: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   switcher: { flexDirection: 'row', borderWidth: 1, padding: 2 },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   filterChip: {
@@ -494,6 +540,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  totalPill: { paddingHorizontal: 12, paddingVertical: 4, flexShrink: 1 },
   groupTotals: { textAlign: 'right', flexShrink: 1 },
   fab: {
     position: 'absolute',
