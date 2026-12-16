@@ -58,8 +58,6 @@ export type TimelineRowProps = {
   isFirst: boolean;
   isLast: boolean;
   onPress: (item: ItineraryItem) => void;
-  /** Provided by the list: starts the drag. Absent in static contexts (gallery, tests). */
-  onLongPress?: () => void;
   onAction?: (action: RowAction, item: ItineraryItem) => void;
   /**
    * Set for a transport item that has its detail row: the row then shows the transport card and
@@ -82,7 +80,6 @@ function TimelineRowBase({
   isFirst,
   isLast,
   onPress,
-  onLongPress,
   onAction,
   transport = null,
   meal = null,
@@ -245,8 +242,6 @@ function TimelineRowBase({
             accessibilityActions={actions}
             onAccessibilityAction={onAccessibilityAction}
             onPress={() => onPress(item)}
-            onLongPress={onLongPress}
-            delayLongPress={300}
             style={[
               styles.card,
               {

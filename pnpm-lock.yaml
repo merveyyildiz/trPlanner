@@ -183,9 +183,6 @@ importers:
       react-native-reanimated:
         specifier: 4.7.1
         version: 4.7.1(react-native-worklets@0.13.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
-      react-native-reorderable-list:
-        specifier: ^0.18.3
-        version: 0.18.3(react-native-gesture-handler@3.3.0(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-reanimated@4.7.1(react-native-worklets@0.13.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       react-native-safe-area-context:
         specifier: ~5.11.1
         version: 5.11.1(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
@@ -5077,14 +5074,6 @@ packages:
       react: '*'
       react-native: 0.86 - 0.88
       react-native-worklets: 0.13.x
-
-  react-native-reorderable-list@0.18.3:
-    resolution: {integrity: sha512-6LY0ltf2+EXgJni37eVd5wTVWTMZ54/9tsANSO7CtD1dj/XLrekeSV7MC+V5SdlrhvBIkzk9VJktRQiMer/uew==}
-    peerDependencies:
-      react: '*'
-      react-native: '*'
-      react-native-gesture-handler: '>=2.12.0'
-      react-native-reanimated: '>=3.12.0'
 
   react-native-safe-area-context@5.11.1:
     resolution: {integrity: sha512-yCltXXwhwp42vMqfhAsH5BWgAysbLNgwfn3PDwNpOn/CgwfM+eMWgScZIbHbMzJYNLi5bKJEOIUEG4RwKNiECA==}
@@ -11739,13 +11728,6 @@ snapshots:
       react-native-worklets: 0.13.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       semver: 7.8.6
     optional: true
-
-  react-native-reorderable-list@0.18.3(react-native-gesture-handler@3.3.0(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-reanimated@4.7.1(react-native-worklets@0.13.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
-    dependencies:
-      react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0)
-      react-native-gesture-handler: 3.3.0(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
-      react-native-reanimated: 4.7.1(react-native-worklets@0.13.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
 
   react-native-safe-area-context@5.11.1(react-native@0.88.2(@babel/core@7.29.13)(@react-native/metro-config@0.88.2(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
     dependencies:

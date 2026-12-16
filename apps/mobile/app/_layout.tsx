@@ -19,8 +19,6 @@ function ThemedRoot() {
         }}
       >
         <Stack.Screen name="index" />
-        {/* Temporary ADR 0011 spike: outside the auth guard so a release build can open it via deep link without an API. */}
-        <Stack.Screen name="drag-spike" options={{ headerShown: true, title: 'Drag spike' }} />
         {/* Guards make login/logout swap the stack without manual navigation calls. */}
         <Stack.Protected guard={auth.status === 'authenticated'}>
           <Stack.Screen name="(app)" />

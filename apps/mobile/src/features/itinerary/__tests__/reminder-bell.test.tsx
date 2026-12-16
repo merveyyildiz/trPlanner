@@ -21,15 +21,29 @@ import { TimelineRow } from '../components/TimelineRow';
 import type { DayRow } from '../day-timeline';
 import { buildRowViews } from '../timeline-model';
 
-jest.mock('react-native-reorderable-list', () => {
+jest.mock('../components/ReorderableTimeline', () => {
   const { FlatList } = require('react-native');
   return {
     __esModule: true,
-    default: ({ data, renderItem, keyExtractor }: Record<string, never>) => (
-      <FlatList data={data} renderItem={renderItem} keyExtractor={keyExtractor} />
+    ReorderableTimeline: ({
+      data,
+      renderItem,
+      keyOf,
+      header,
+      footer,
+      empty,
+    }: Record<string, never>) => (
+      <FlatList
+        data={data}
+        renderItem={({ item, index }: { item: unknown; index: number }) =>
+          (renderItem as (item: unknown, index: number) => unknown)(item, index) as never
+        }
+        keyExtractor={keyOf}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        ListEmptyComponent={empty}
+      />
     ),
-    reorderItems: (data: unknown[]) => data,
-    useReorderableDrag: () => () => undefined,
   };
 });
 jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));

@@ -10,36 +10,30 @@ import { TimelineRow } from '../components/TimelineRow';
 import { buildRowViews } from '../timeline-model';
 import type { ItineraryItem } from '../types';
 
-// The native list needs the UI runtime. This stand-in keeps the contract the component relies on:
-// renders `data` in the given order and exposes a real `reorderItems`.
-jest.mock('react-native-reorderable-list', () => {
+// The native list needs the UI runtime. This stand-in renders `data` in the given order.
+jest.mock('../components/ReorderableTimeline', () => {
   const { FlatList } = require('react-native');
   return {
     __esModule: true,
-    default: ({
+    ReorderableTimeline: ({
       data,
       renderItem,
-      keyExtractor,
-      ListHeaderComponent,
-      ListFooterComponent,
-      ListEmptyComponent,
+      keyOf,
+      header,
+      footer,
+      empty,
     }: Record<string, never>) => (
       <FlatList
         data={data}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        ListHeaderComponent={ListHeaderComponent}
-        ListFooterComponent={ListFooterComponent}
-        ListEmptyComponent={ListEmptyComponent}
+        renderItem={({ item, index }: { item: unknown; index: number }) =>
+          (renderItem as (item: unknown, index: number) => unknown)(item, index) as never
+        }
+        keyExtractor={keyOf}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        ListEmptyComponent={empty}
       />
     ),
-    reorderItems: (data: unknown[], from: number, to: number) => {
-      const next = [...data];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return next;
-    },
-    useReorderableDrag: () => () => undefined,
   };
 });
 jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));

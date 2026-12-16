@@ -1,12 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { RefreshControl, StyleSheet, type ListRenderItemInfo } from 'react-native';
-import * as Haptics from 'expo-haptics';
-import ReorderableList, {
-  reorderItems,
-  useReorderableDrag,
-  type ReorderableListReorderEvent,
-} from 'react-native-reorderable-list';
-import { scheduleOnRN } from 'react-native-worklets';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { RefreshControl, StyleSheet } from 'react-native';
 import { isOutOfOrder } from '@trplanner/shared';
 
 import {
@@ -32,8 +25,10 @@ import {
   type TimelineMode,
 } from '../timeline-model';
 import type { DropNeighbours } from '../operations';
+import { moveItem } from '../reorder-math';
 import type { ItineraryItem } from '../types';
 import { DerivedTimelineRow, type DerivedExtras } from './DerivedRow';
+import { ReorderableTimeline } from './ReorderableTimeline';
 import { TimelineRow, type RowAction } from './TimelineRow';
 
 export type TimelineListProps = {
@@ -83,55 +78,9 @@ type PendingPrompt = {
   message: string;
 };
 
-function hapticLight(): void {
-  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-}
+const isStoredRow = (row: DayRow): boolean => row.kind === 'stored';
 
 const rowKey = (row: DayRow): string => (row.kind === 'stored' ? row.item.id : row.row.rowId);
-
-type DraggableRowProps = {
-  item: ItineraryItem;
-  view: RowView;
-  transport: TransportRowModel | null;
-  meal: MealDetail | null;
-  mode: TimelineMode;
-  isFirst: boolean;
-  isLast: boolean;
-  reminderBell: ReminderBell;
-  onOpen: (item: ItineraryItem) => void;
-  onAction: (action: RowAction, item: ItineraryItem) => void;
-};
-
-// The hook must live inside a list cell, hence a wrapper around the presentational row.
-const DraggableRow = memo(function DraggableRow({
-  item,
-  view,
-  transport,
-  meal,
-  mode,
-  isFirst,
-  isLast,
-  reminderBell,
-  onOpen,
-  onAction,
-}: DraggableRowProps) {
-  const drag = useReorderableDrag();
-  return (
-    <TimelineRow
-      item={item}
-      view={view}
-      transport={transport}
-      meal={meal}
-      mode={mode}
-      isFirst={isFirst}
-      isLast={isLast}
-      reminderBell={reminderBell}
-      onPress={onOpen}
-      onLongPress={drag}
-      onAction={onAction}
-    />
-  );
-});
 
 export function TimelineList({
   rows,
@@ -219,7 +168,7 @@ export function TimelineList({
         return;
       }
       const moved = row.item;
-      const next = reorderItems([...local], from, to);
+      const next = moveItem(local, from, to);
       const before = storedItemsOf(local).map((item) => item.id);
       const after = storedItemsOf(next).map((item) => item.id);
       if (before.join() === after.join()) {
@@ -288,14 +237,16 @@ export function TimelineList({
   }, []);
 
   const onReorderEvent = useCallback(
-    ({ from, to }: ReorderableListReorderEvent) => applyMoveRef.current(from, to),
+    (from: number, to: number) => applyMoveRef.current(from, to),
     [],
   );
 
+  const onDragActiveChange = useCallback((active: boolean) => setRefreshEnabled(!active), []);
+
   const handleDerived = useCallback((row: DerivedRowData) => onOpenDerivedRef.current?.(row), []);
 
-  const renderItem = useCallback(
-    ({ item: entry }: ListRenderItemInfo<DayRow>) => {
+  const renderRow = useCallback(
+    (entry: DayRow) => {
       const bellOf = (key: string): ReminderBell =>
         activeReminderKeys?.has(key) === true ? (notificationsOff ? 'off' : 'on') : null;
       if (entry.kind === 'derived') {
@@ -315,7 +266,7 @@ export function TimelineList({
       }
       const { item } = entry;
       return (
-        <DraggableRow
+        <TimelineRow
           item={item}
           view={views.get(item.id) as RowView}
           transport={transportModels.get(item.id) ?? null}
@@ -324,7 +275,7 @@ export function TimelineList({
           isFirst={item.id === firstId}
           isLast={item.id === lastId}
           reminderBell={bellOf(activeReminderKey('item', item.id, 'start'))}
-          onOpen={onOpen}
+          onPress={onOpen}
           onAction={onAction}
         />
       );
@@ -347,25 +298,16 @@ export function TimelineList({
 
   return (
     <>
-      <ReorderableList
-        data={local as DayRow[]}
-        keyExtractor={rowKey}
-        renderItem={renderItem}
+      <ReorderableTimeline
+        data={local}
+        keyOf={rowKey}
+        canDrag={isStoredRow}
+        renderItem={renderRow}
         onReorder={onReorderEvent}
-        onDragStart={() => {
-          'worklet';
-          scheduleOnRN(hapticLight);
-          scheduleOnRN(setRefreshEnabled, false);
-        }}
-        onDragEnd={() => {
-          'worklet';
-          scheduleOnRN(hapticLight);
-          scheduleOnRN(setRefreshEnabled, true);
-        }}
-        autoscrollThreshold={0.15}
-        ListHeaderComponent={header ?? undefined}
-        ListFooterComponent={footer ?? undefined}
-        ListEmptyComponent={empty ?? undefined}
+        onDragActiveChange={onDragActiveChange}
+        header={header}
+        footer={footer}
+        empty={empty}
         refreshControl={
           onRefresh === undefined ? undefined : (
             <RefreshControl
@@ -381,7 +323,6 @@ export function TimelineList({
           )
         }
         contentContainerStyle={[styles.content, { paddingHorizontal: theme.space.lg }]}
-        style={styles.list}
       />
       <Dialog
         visible={prompt !== null}
@@ -399,6 +340,5 @@ export function TimelineList({
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1 },
   content: { paddingBottom: 120 },
 });

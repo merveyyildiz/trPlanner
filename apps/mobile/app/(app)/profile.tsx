@@ -127,15 +127,6 @@ export default function ProfileScreen() {
           accessibilityHint="Geliştirici bildirim ekranını açar"
         />
       ) : null}
-      {__DEV__ ? (
-        <ListRow
-          title="Drag spike"
-          subtitle="Sürükle-bırak: reorderable-list ve özel uygulama"
-          icon={Bug}
-          onPress={() => router.push('/drag-spike')}
-          accessibilityHint="Geliştirici sürükle-bırak deneme ekranını açar"
-        />
-      ) : null}
       <Button label="Çıkış yap" variant="secondary" onPress={() => void confirmLogout()} />
     </Screen>
   );

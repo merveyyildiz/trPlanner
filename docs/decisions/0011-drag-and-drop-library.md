@@ -133,6 +133,8 @@ dev server. The user chose to proceed and run the device measurement in the next
 on device, switch the timeline list to option C; the data layer is independent of the list
 component. The spike screen (`app/drag-spike.tsx`) stays until that measurement is done.
 
+**Device result (2026-12-16): option A failed on Android, option C chosen.** On the user's Android dev client the spike showed that A (`react-native-reorderable-list` 0.18.3) does not drag with Gesture Handler 3.3 / Reanimated 4.7, while C works. The day timeline now uses `ReorderableTimeline` (`features/itinerary/components`, pure maths in `reorder-math.ts`); the dependency, the spike screen and its route were removed. Rows stay in normal flow and are translated while one is lifted, heights come from `onLayout`, derived rows take part in the layout but cannot be lifted. fps on a release build is still to be measured.
+
 ## Consequences
 
 - Option A adds one dependency (user approval required). Option C adds none but a component we
